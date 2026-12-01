@@ -1,0 +1,334 @@
+import { useState } from 'react'
+
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { Link, useNavigate } from '@tanstack/react-router'
+import { ArrowLeft, ArrowRight, CheckCircle2, Plus, Save, Trash2, UserPlus } from 'lucide-react'
+
+import { createOrder, listCustomers, listServices } from '@/lib/api'
+import { formatRupiah } from '@/lib/money'
+import { useToast } from '@/lib/toast-context'
+import { errorMessage } from '@/lib/error-message'
+import {
+  Button,
+  ButtonLink,
+  Card,
+  EmptyState,
+  ErrorState,
+  Field,
+  Input,
+  KeyValue,
+  LoadingState,
+  PageHeader,
+  SectionTitle,
+  Select,
+  Textarea,
+} from '@/components/ui'
+
+const STEPS = ['Pelanggan', 'Layanan', 'Konfirmasi']
+
+export function NewOrder() {
+  const navigate = useNavigate()
+  const toast = useToast()
+  const [step, setStep] = useState(0)
+  const [customerId, setCustomerId] = useState('')
+  const [items, setItems] = useState([])
+  const [serviceId, setServiceId] = useState('')
+  const [quantity, setQuantity] = useState('')
+  const [estimatedCompletedAt, setEstimatedCompletedAt] = useState('')
+  const [notes, setNotes] = useState('')
+
+  const customersQuery = useQuery({ queryKey: ['customers'], queryFn: () => listCustomers() })
+  const servicesQuery = useQuery({ queryKey: ['services'], queryFn: () => listServices() })
+
+  const customers = customersQuery.data ?? []
+  const services = servicesQuery.data ?? []
+
+  const mutation = useMutation({
+    mutationFn: (payload) => createOrder({ data: payload }),
+    onSuccess: (order) => {
+      toast.success('Pesanan berhasil dibuat')
+      navigate({ to: '/app/orders/$orderId', params: { orderId: order.id } })
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  })
+
+  const addItem = () => {
+    const service = services.find((item) => item.id === serviceId)
+    const amount = Number(quantity)
+    if (!service || !Number.isFinite(amount) || amount <= 0) {
+      toast.error('Pilih layanan dan masukkan jumlah yang benar')
+      return
+    }
+    setItems((current) => [
+      ...current,
+      {
+        serviceId: service.id,
+        serviceName: service.name,
+        unit: service.unit,
+        unitPrice: service.price,
+        quantity: amount,
+      },
+    ])
+    setServiceId('')
+    setQuantity('')
+  }
+
+  const total = items.reduce(
+    (sum, item) => sum + item.quantity * item.unitPrice,
+    0,
+  )
+
+  const next = () => {
+    if (step === 0 && !customerId) {
+      toast.error('Pilih pelanggan terlebih dahulu')
+      return
+    }
+    if (step === 1 && items.length === 0) {
+      toast.error('Tambahkan minimal satu layanan')
+      return
+    }
+    setStep((current) => Math.min(current + 1, 2))
+  }
+
+  const submit = () => {
+    mutation.mutate({
+      customerId,
+      items: items.map((item) => ({ serviceId: item.serviceId, quantity: item.quantity })),
+      estimatedCompletedAt: estimatedCompletedAt
+        ? new Date(estimatedCompletedAt).toISOString()
+        : null,
+      notes: notes || null,
+    })
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Buat pesanan"
+        subtitle="Catat pesanan walk-in pelanggan."
+        showBack
+        onBack={() => navigate({ to: '/app/orders' })}
+      />
+
+      <ol className="mb-6 grid grid-cols-3 gap-2" aria-label="Langkah pembuatan pesanan">
+        {STEPS.map((label, index) => (
+          <li key={label} className="flex flex-col items-center gap-1 text-center">
+            <span
+              aria-current={index === step ? 'step' : undefined}
+              className={`grid size-8 place-items-center rounded-full text-sm font-bold ${
+                index <= step ? 'bg-brand text-white' : 'bg-canvas text-muted'
+              }`}
+            >
+              {index + 1}
+            </span>
+            <span className={`text-xs font-semibold ${index <= step ? 'text-ink' : 'text-muted'}`}>
+              {label}
+            </span>
+          </li>
+        ))}
+      </ol>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="space-y-4 lg:col-span-2">
+          {step === 0 ? (
+            <Card className="p-5">
+              <SectionTitle>Pilih pelanggan</SectionTitle>
+              {customersQuery.isLoading ? (
+                <LoadingState cards={2} />
+              ) : customersQuery.isError ? (
+                <ErrorState message="Gagal memuat pelanggan." onRetry={() => customersQuery.refetch()} />
+              ) : customers.length === 0 ? (
+                <EmptyState
+                  icon={UserPlus}
+                  title="Belum ada pelanggan"
+                  description="Buat akun pelanggan lebih dulu sebelum mencatat pesanan."
+                  action={
+                    <ButtonLink to="/app/customers/new" icon={UserPlus}>
+                      Buat akun pelanggan
+                    </ButtonLink>
+                  }
+                />
+              ) : (
+                <Field label="Pelanggan" htmlFor="order-customer" required>
+                  <Select
+                    id="order-customer"
+                    value={customerId}
+                    onChange={(event) => setCustomerId(event.target.value)}
+                    placeholder="Pilih pelanggan"
+                    options={customers.map((customer) => ({
+                      value: customer.id,
+                      label: `${customer.full_name}${customer.phone ? ` · ${customer.phone}` : ''}`,
+                    }))}
+                  />
+                </Field>
+              )}
+              <div className="mt-5 border-t border-line pt-4">
+                <Link
+                  to="/app/customers/new"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-brand hover:bg-brand/10"
+                >
+                  <UserPlus aria-hidden="true" className="size-5" />
+                  Pelanggan belum punya akun? Buat di sini
+                </Link>
+              </div>
+            </Card>
+          ) : null}
+
+          {step === 1 ? (
+            <Card className="p-5">
+              <SectionTitle>Tambah layanan</SectionTitle>
+              {servicesQuery.isLoading ? (
+                <LoadingState cards={2} />
+              ) : servicesQuery.isError ? (
+                <ErrorState message="Gagal memuat layanan." onRetry={() => servicesQuery.refetch()} />
+              ) : services.length === 0 ? (
+                <EmptyState title="Belum ada layanan" description="Hubungi owner untuk menambah layanan." />
+              ) : (
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Select
+                    aria-label="Layanan"
+                    value={serviceId}
+                    onChange={(event) => setServiceId(event.target.value)}
+                    placeholder="Pilih layanan"
+                    options={services.map((service) => ({
+                      value: service.id,
+                      label: `${service.name} · ${formatRupiah(service.price)}/${service.unit}`,
+                    }))}
+                    className="flex-1"
+                  />
+                  <Input
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    value={quantity}
+                    onChange={(event) => setQuantity(event.target.value)}
+                    placeholder="Jumlah"
+                    aria-label="Jumlah"
+                    className="sm:w-28"
+                  />
+                  <Button variant="secondary" icon={Plus} onClick={addItem}>
+                    Tambah
+                  </Button>
+                </div>
+              )}
+
+              <div className="mt-5">
+                {items.length === 0 ? (
+                  <p className="rounded-lg border border-line bg-canvas p-4 text-center text-sm text-muted">
+                    Belum ada layanan ditambahkan.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-line rounded-lg border border-line">
+                    {items.map((item, index) => (
+                      <li key={`${item.serviceId}-${index}`} className="flex flex-wrap items-center justify-between gap-2 p-3">
+                        <div>
+                          <p className="font-semibold text-ink">{item.serviceName}</p>
+                          <p className="text-sm text-muted">
+                            {item.quantity} {item.unit} × {formatRupiah(item.unitPrice)}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <p className="font-bold text-ink">{formatRupiah(item.quantity * item.unitPrice)}</p>
+                          <Button
+                            variant="ghost"
+                            icon={Trash2}
+                            aria-label={`Hapus ${item.serviceName}`}
+                            onClick={() => setItems((current) => current.filter((_, i) => i !== index))}
+                          />
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <div className="mt-5 space-y-4 border-t border-line pt-5">
+                <Field label="Estimasi selesai" htmlFor="new-estimate" hint="Opsional">
+                  <Input
+                    id="new-estimate"
+                    type="datetime-local"
+                    value={estimatedCompletedAt}
+                    onChange={(event) => setEstimatedCompletedAt(event.target.value)}
+                  />
+                </Field>
+                <Field label="Catatan" htmlFor="new-notes" hint="Opsional">
+                  <Textarea
+                    id="new-notes"
+                    rows={3}
+                    value={notes}
+                    onChange={(event) => setNotes(event.target.value)}
+                    placeholder="Misal: jangan gunakan pelembut"
+                  />
+                </Field>
+              </div>
+            </Card>
+          ) : null}
+
+          {step === 2 ? (
+            <Card className="p-5">
+              <SectionTitle>Periksa pesanan</SectionTitle>
+              <dl>
+                <KeyValue
+                  label="Pelanggan"
+                  value={customers.find((customer) => customer.id === customerId)?.full_name ?? 'Belum dipilih'}
+                />
+                <KeyValue label="Jumlah layanan" value={items.length} />
+                <KeyValue label="Estimasi selesai" value={estimatedCompletedAt || 'Tidak diisi'} />
+              </dl>
+              <div className="mt-4 border-t border-line pt-4">
+                <ul className="divide-y divide-line">
+                  {items.map((item, index) => (
+                    <li key={`${item.serviceId}-${index}`} className="flex items-center justify-between gap-3 py-2">
+                      <span className="text-sm text-ink">
+                        {item.quantity} {item.unit} · {item.serviceName}
+                      </span>
+                      <span className="font-semibold text-ink">
+                        {formatRupiah(item.quantity * item.unitPrice)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              {notes ? (
+                <p className="mt-4 rounded-lg bg-canvas p-3 text-sm text-muted">Catatan: {notes}</p>
+              ) : null}
+            </Card>
+          ) : null}
+
+          <div className="flex items-center justify-between gap-3">
+            <Button
+              variant="secondary"
+              icon={ArrowLeft}
+              disabled={step === 0}
+              onClick={() => setStep((current) => Math.max(current - 1, 0))}
+            >
+              Kembali
+            </Button>
+            {step < 2 ? (
+              <Button icon={ArrowRight} onClick={next}>
+                Lanjut
+              </Button>
+            ) : (
+              <Button icon={Save} loading={mutation.isPending} onClick={submit}>
+                Simpan pesanan
+              </Button>
+            )}
+          </div>
+        </div>
+
+        <Card className="h-fit p-5 lg:sticky lg:top-24">
+          <SectionTitle>Ringkasan</SectionTitle>
+          <dl>
+            <KeyValue label="Pelanggan" value={customers.find((c) => c.id === customerId)?.full_name ?? 'Belum dipilih'} />
+            <KeyValue label="Layanan" value={items.length} />
+            <KeyValue label="Total" value={formatRupiah(total)} strong />
+          </dl>
+          <p className="mt-4 flex items-start gap-2 rounded-lg bg-brand/10 p-3 text-sm text-brand">
+            <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            Harga diambil dari data layanan saat pesanan disimpan.
+          </p>
+        </Card>
+      </div>
+    </>
+  )
+}
