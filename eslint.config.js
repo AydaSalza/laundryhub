@@ -11,7 +11,10 @@ export default defineConfig([
     '.tanstack',
     'node_modules',
     'public',
-    'routeTree.gen.*',
+    'coverage',
+    'playwright-report',
+    'test-results',
+    '**/routeTree.gen.*',
   ]),
   {
     files: [

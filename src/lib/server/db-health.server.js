@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 
-import { db } from '../../../db/index.js'
+import { getDb } from '../../../db/index.js'
 import { services } from '../../../db/schema/services.js'
 
 /**
@@ -12,6 +12,8 @@ import { services } from '../../../db/schema/services.js'
  */
 export async function getDbHealth() {
   try {
+    const db = getDb()
+
     const result = await db.execute(sql`
       SELECT current_database() AS database_name, now() AS server_time
     `)

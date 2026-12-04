@@ -56,6 +56,7 @@ async function testConnection() {
     console.log(result);
 
   } catch (error) {
+    process.exitCode = 1;
     console.error("\nCONNECTION FAILED!");
 
     console.error("Error Name:", error.name);

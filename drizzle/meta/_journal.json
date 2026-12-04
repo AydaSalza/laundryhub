@@ -8,6 +8,27 @@
       "when": 1795099818686,
       "tag": "0000_colossal_dreaming_celestial",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795772142765,
+      "tag": "0001_tricky_gamma_corps",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795783503626,
+      "tag": "0002_owner_readonly_orders",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796128099808,
+      "tag": "0003_atomic_order_operations",
+      "breakpoints": true
     }
   ]
 }

@@ -14,6 +14,15 @@ node_modules/.nitro/
 .env.*
 !.env.example
 
+# Imported datasets and id mapping
+data/
+
+# Test and diagnostic artifacts
+coverage/
+playwright-report/
+test-results/
+*.log
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
