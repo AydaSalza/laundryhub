@@ -31,3 +31,11 @@ __pycache__/
 *.pyc
 .ipynb_checkpoints/
 .env
+
+
+# Python Data Science
+data-science/.venv/
+data-science/**/__pycache__/
+data-science/**/*.pyc
+data-science/.env
+
