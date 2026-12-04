@@ -1,0 +1,40 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+
+import { getSession, signIn, signOut } from '@/lib/api'
+import { AuthContext } from '@/lib/auth-context'
+
+export function AuthProvider({ children }) {
+  const queryClient = useQueryClient()
+  const sessionQuery = useQuery({
+    queryKey: ['session'],
+    queryFn: () => getSession(),
+    staleTime: 60_000,
+  })
+
+  const refresh = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['session'] })
+  }
+
+  const login = async (values) => {
+    const result = await signIn({ data: values })
+    await refresh()
+    return result
+  }
+
+  const logout = async () => {
+    await signOut()
+    await refresh()
+  }
+
+  const value = {
+    user: sessionQuery.data?.user ?? null,
+    profile: sessionQuery.data?.profile ?? null,
+    isLoading: sessionQuery.isLoading,
+    error: sessionQuery.error,
+    login,
+    logout,
+    refresh,
+  }
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}

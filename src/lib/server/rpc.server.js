@@ -1,0 +1,24 @@
+import '@tanstack/react-start/server-only'
+
+import { ApiError } from './authz.server.js'
+
+const KNOWN_ERRORS = [
+  ['Akses ditolak', 403],
+  ['Pesanan tidak ditemukan', 404],
+  ['Gagal membuat kode pesanan unik', 500],
+  ['Item pesanan tidak boleh kosong', 400],
+  ['Layanan tidak ditemukan', 400],
+  ['Jumlah layanan harus lebih dari nol', 400],
+  ['Pesanan yang sudah selesai tidak dapat diubah', 400],
+  ['Status harus berurutan', 400],
+  ['Jumlah pembayaran melebihi sisa tagihan', 400],
+]
+
+export function throwRpcError(error, fallback) {
+  if (!error) return
+
+  const message = error.message ?? ''
+  const match = KNOWN_ERRORS.find(([needle]) => message.includes(needle))
+
+  throw new ApiError(match ? message : fallback, match?.[1] ?? 400)
+}
