@@ -1,0 +1,11 @@
+id,code,name,category,unit,price_per_unit,duration_hours
+1,CSK,Cuci Setrika Kiloan,Kiloan,kg,8000,48
+2,CLK,Cuci Lipat Kiloan,Kiloan,kg,6000,48
+3,STK,Setrika Saja,Kiloan,kg,5000,24
+4,EXP,Express Cuci Setrika (24 Jam),Kiloan,kg,12000,24
+5,BDC,Bed Cover,Satuan,pcs,30000,48
+6,SLM,Selimut,Satuan,pcs,20000,48
+7,JKT,Jaket,Satuan,pcs,15000,48
+8,SPT,Cuci Sepatu,Satuan,pasang,35000,72
+9,GRD,Gordyn,Kiloan,kg,9000,72
+10,SPG,"Sprei, Bantal & Guling",Satuan,pcs,12000,48
