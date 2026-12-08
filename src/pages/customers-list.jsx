@@ -72,7 +72,7 @@ export function CustomersList() {
           {customers.map((customer) => (
             <Card key={customer.id} className="p-4">
               <div className="flex items-start gap-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand/10 font-bold text-brand">
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-container font-bold text-brand-on-container">
                   {customer.full_name.charAt(0).toUpperCase()}
                 </span>
                 <div className="min-w-0">

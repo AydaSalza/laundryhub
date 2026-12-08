@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react'
+import { Children, cloneElement, useEffect, useId, useRef } from 'react'
 
 import { Link } from '@tanstack/react-router'
 import {
@@ -33,11 +33,11 @@ const BUTTON_BASE =
 
 const BUTTON_VARIANTS = {
   primary:
-    'bg-brand text-white shadow-card hover:bg-brand-dark active:bg-brand-dark active:shadow-none disabled:bg-brand/40 disabled:text-white/80',
+    'bg-brand text-white shadow-card hover:bg-brand-dark active:bg-brand-dark active:shadow-none disabled:bg-brand-container disabled:text-brand-on-container',
   secondary:
     'border border-control bg-surface text-ink hover:border-brand hover:bg-canvas active:bg-line disabled:border-line disabled:text-muted',
-  ghost: 'text-brand hover:bg-brand/10 active:bg-brand/20 disabled:text-muted',
-  danger: 'bg-danger text-white hover:brightness-95 active:brightness-90 disabled:bg-danger/40',
+  ghost: 'text-brand hover:bg-brand-container hover:text-brand-on-container active:bg-brand-container active:text-brand-on-container disabled:text-muted',
+  danger: 'bg-danger text-white hover:brightness-95 active:brightness-90 disabled:bg-danger-container disabled:text-danger-on-container',
 }
 
 export function Button({
@@ -121,13 +121,26 @@ export function IconButton({ label, icon: Icon, className, ...props }) {
 /* -------------------------------------------------------------------------- */
 
 export function Field({ label, htmlFor, hint, error, required, children }) {
+  const describedBy = [hint ? `${htmlFor}-hint` : null, error ? `${htmlFor}-error` : null]
+    .filter(Boolean)
+    .join(' ') || undefined
+
+  const field = Children.only(children)
+  const enhancedField =
+    field && typeof field === 'object' && field.type !== 'div'
+      ? cloneElement(field, {
+          'aria-describedby': describedBy,
+          'aria-invalid': error ? 'true' : field.props['aria-invalid'],
+        })
+      : children
+
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={htmlFor} className="text-sm font-semibold text-ink">
         {label}
         {required ? <span className="ml-1 text-danger">*</span> : null}
       </label>
-      {children}
+      {enhancedField}
       {error ? (
         <p id={`${htmlFor}-error`} role="alert" className="text-sm font-medium text-danger">
           {error}
@@ -140,7 +153,7 @@ export function Field({ label, htmlFor, hint, error, required, children }) {
 }
 
 const fieldClass =
-  'min-h-12 w-full rounded-lg border border-control bg-surface px-3 text-base text-ink placeholder:text-muted focus:border-brand focus:ring-3 focus:ring-brand/20 disabled:cursor-not-allowed disabled:bg-canvas disabled:text-muted'
+  'min-h-12 w-full rounded-lg border border-control bg-surface px-3 text-base text-ink placeholder:text-muted transition-[border-color,box-shadow] duration-150 focus:border-brand focus:ring-3 focus:ring-brand/20 disabled:cursor-not-allowed disabled:bg-canvas disabled:text-muted'
 
 export function Input({ error, className, ...props }) {
   return (
@@ -186,7 +199,7 @@ export function Select({ options, placeholder, className, ...props }) {
 export function Card({ className, children, ...props }) {
   return (
     <section
-      className={cx('rounded-xl border border-line bg-surface shadow-card', className)}
+      className={cx('rounded-card border border-line bg-surface shadow-card', className)}
       {...props}
     >
       {children}
@@ -196,19 +209,23 @@ export function Card({ className, children, ...props }) {
 
 export function PageHeader({ title, subtitle, action, showBack = false, onBack }) {
   return (
-    <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-      <div className="flex items-start gap-3">
+    <header className="mb-6 flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex min-w-0 items-start gap-3">
         {showBack ? (
           <IconButton label="Kembali" icon={ArrowLeft} onClick={onBack} />
         ) : null}
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-[28px] sm:leading-9">
             {title}
           </h1>
-          {subtitle ? <p className="mt-1 text-sm text-muted sm:text-base">{subtitle}</p> : null}
+          {subtitle ? <p className="mt-1 max-w-3xl text-sm text-muted sm:text-base">{subtitle}</p> : null}
         </div>
       </div>
-      {action ? <div className="shrink-0">{action}</div> : null}
+      {action ? (
+        <div className="w-full shrink-0 [&>a]:w-full [&>button]:w-full sm:w-auto sm:[&>a]:w-auto sm:[&>button]:w-auto">
+          {action}
+        </div>
+      ) : null}
     </header>
   )
 }
@@ -224,10 +241,10 @@ export function SectionTitle({ children, action }) {
 
 export function StatCard({ label, value, icon: Icon, tone = 'brand', hint }) {
   const tones = {
-    brand: 'bg-brand/10 text-brand',
-    success: 'bg-success/10 text-success',
-    warning: 'bg-warning/10 text-warning',
-    info: 'bg-info/10 text-info',
+    brand: 'bg-brand-container text-brand-on-container',
+    success: 'bg-success-container text-success-on-container',
+    warning: 'bg-warning-container text-warning-on-container',
+    info: 'bg-info-container text-info-on-container',
   }
   return (
     <Card className="p-4 sm:p-5">
@@ -245,24 +262,28 @@ export function StatCard({ label, value, icon: Icon, tone = 'brand', hint }) {
   )
 }
 
-export function Badge({ tone = 'neutral', icon: Icon, children, className }) {
+export function Badge({ tone = 'neutral', icon: Icon, children, className, size = 'default' }) {
   const tones = {
-    neutral: 'bg-canvas text-muted border-line',
-    brand: 'bg-brand/10 text-brand border-brand/20',
-    success: 'bg-success/10 text-success border-success/20',
-    warning: 'bg-warning/10 text-warning border-warning/20',
-    danger: 'bg-danger/10 text-danger border-danger/20',
-    info: 'bg-info/10 text-info border-info/20',
+    neutral: 'bg-surface-subtle text-ink border-line',
+    brand: 'bg-brand-container text-brand-on-container border-brand/20',
+    success: 'bg-success-container text-success-on-container border-success/20',
+    warning: 'bg-warning-container text-warning-on-container border-warning/20',
+    danger: 'bg-danger-container text-danger-on-container border-danger/20',
+    info: 'bg-info-container text-info-on-container border-info/20',
+    washing: 'bg-status-washing-container text-status-washing-on-container border-status-washing/20',
+    ironing: 'bg-status-ironing-container text-status-ironing-on-container border-status-ironing/20',
   }
   return (
     <span
       className={cx(
-        'inline-flex min-h-7 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold sm:text-sm',
+        size === 'compact'
+          ? 'inline-flex min-h-6 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold'
+          : 'inline-flex min-h-7 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold sm:text-sm',
         tones[tone],
         className,
       )}
     >
-      {Icon ? <Icon aria-hidden="true" className="size-4" /> : null}
+      {Icon ? <Icon aria-hidden="true" className={size === 'compact' ? 'size-3.5' : 'size-4'} /> : null}
       {children}
     </span>
   )
@@ -270,9 +291,9 @@ export function Badge({ tone = 'neutral', icon: Icon, children, className }) {
 
 const STATUS_TONES = {
   received: 'info',
-  washing: 'brand',
+  washing: 'washing',
   drying: 'warning',
-  ironing: 'warning',
+  ironing: 'ironing',
   completed: 'success',
 }
 
@@ -284,9 +305,9 @@ const STATUS_ICONS = {
   completed: CheckCircle2,
 }
 
-export function StatusBadge({ status }) {
+export function StatusBadge({ status, size = 'default' }) {
   return (
-    <Badge tone={STATUS_TONES[status] ?? 'neutral'} icon={STATUS_ICONS[status]}>
+    <Badge tone={STATUS_TONES[status] ?? 'neutral'} icon={STATUS_ICONS[status]} size={size}>
       {ORDER_STATUS_LABELS[status] ?? status}
     </Badge>
   )
@@ -295,9 +316,9 @@ export function StatusBadge({ status }) {
 const PAYMENT_TONES = { unpaid: 'danger', partial: 'warning', paid: 'success' }
 const PAYMENT_LABELS = { unpaid: 'Belum bayar', partial: 'Bayar sebagian', paid: 'Lunas' }
 
-export function PaymentBadge({ status }) {
+export function PaymentBadge({ status, size = 'default' }) {
   return (
-    <Badge tone={PAYMENT_TONES[status] ?? 'neutral'} icon={CreditCard}>
+    <Badge tone={PAYMENT_TONES[status] ?? 'neutral'} icon={CreditCard} size={size}>
       {PAYMENT_LABELS[status] ?? status}
     </Badge>
   )
@@ -319,7 +340,7 @@ export function LoadingState({ label = 'Memuat data…', cards = 3 }) {
         <div
           key={index}
           className={cx(
-            'animate-pulse rounded-xl border border-line bg-surface p-4',
+            'rounded-card border border-line bg-surface p-4',
             index % 2 === 0 ? 'h-24' : 'h-20',
           )}
         >
@@ -349,10 +370,10 @@ export function ErrorState({ message = 'Gagal memuat data.', onRetry }) {
 export function EmptyState({ title, description, icon: Icon = Inbox, action }) {
   return (
     <Card className="p-8 text-center">
-      <span className="mx-auto grid size-14 place-items-center rounded-full bg-brand/10 text-brand">
+      <span className="mx-auto grid size-14 place-items-center rounded-full bg-brand-container text-brand-on-container">
         <Icon aria-hidden="true" className="size-7" />
       </span>
-      <p className="mt-4 text-lg font-bold text-ink">{title}</p>
+      <h2 className="mt-4 text-lg font-bold text-ink">{title}</h2>
       {description ? <p className="mx-auto mt-1 max-w-md text-sm text-muted">{description}</p> : null}
       {action ? <div className="mt-5 flex justify-center">{action}</div> : null}
     </Card>
@@ -363,21 +384,28 @@ export function EmptyState({ title, description, icon: Icon = Inbox, action }) {
 /* Interaction                                                                */
 /* -------------------------------------------------------------------------- */
 
-export function SearchBar({ value, onChange, placeholder = 'Cari…' }) {
+export function SearchBar({ value, onChange, placeholder = 'Cari…', className }) {
+  const inputId = useId()
+
   return (
-    <div className="relative w-full sm:max-w-sm">
-      <Search
-        aria-hidden="true"
-        className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted"
-      />
-      <input
-        type="search"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
-        aria-label={placeholder}
-        className={cx(fieldClass, 'pl-11')}
-      />
+    <div className={cx('w-full sm:max-w-sm', className)}>
+      <label htmlFor={inputId} className="mb-1.5 block text-sm font-semibold text-ink">
+        Cari
+      </label>
+      <div className="relative">
+        <Search
+          aria-hidden="true"
+          className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted"
+        />
+        <input
+          id={inputId}
+          type="search"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={placeholder}
+          className={cx(fieldClass, 'pl-11')}
+        />
+      </div>
     </div>
   )
 }
@@ -473,7 +501,7 @@ export function Modal({ open, onClose, title, children, footer }) {
         type="button"
         tabIndex={-1}
         aria-hidden="true"
-        className="absolute inset-0 bg-ink/50"
+        className="modal-backdrop absolute inset-0 bg-ink/50"
         onClick={() => onCloseRef.current()}
       />
       <div
@@ -482,7 +510,7 @@ export function Modal({ open, onClose, title, children, footer }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative z-10 max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl border border-line bg-surface p-5 shadow-xl sm:p-6"
+        className="modal-panel relative z-10 max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl border border-line bg-surface p-5 shadow-overlay sm:p-6"
       >
         <div className="mb-4 flex items-start justify-between gap-4">
           <h2 id={titleId} className="text-xl font-bold text-ink">{title}</h2>
