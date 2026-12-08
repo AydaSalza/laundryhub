@@ -12,10 +12,14 @@ export function roundMoney(value) {
 }
 
 /** Format Rupiah: `formatRupiah(7000)` → "Rp7.000". */
-export function formatRupiah(value) {
+export function formatRupiah(value, { precise = false } = {}) {
+  const amount = roundMoney(value)
+  const hasFraction = !Number.isInteger(amount)
+
   return new Intl.NumberFormat('id-ID', {
     style: 'currency',
     currency: 'IDR',
-    maximumFractionDigits: 0,
-  }).format(roundMoney(value))
+    minimumFractionDigits: precise && hasFraction ? 2 : 0,
+    maximumFractionDigits: precise ? 2 : 0,
+  }).format(amount)
 }
