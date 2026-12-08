@@ -5,6 +5,7 @@ import { ApiError } from './authz.server.js'
 const KNOWN_ERRORS = [
   ['Akses ditolak', 403],
   ['Pesanan tidak ditemukan', 404],
+  ['Pelanggan tidak ditemukan', 400],
   ['Gagal membuat kode pesanan unik', 500],
   ['Item pesanan tidak boleh kosong', 400],
   ['Layanan tidak ditemukan', 400],
@@ -12,7 +13,9 @@ const KNOWN_ERRORS = [
   ['Pesanan yang sudah selesai tidak dapat diubah', 400],
   ['Pesanan dengan pembayaran tidak dapat mengubah layanan', 400],
   ['Status harus berurutan', 400],
+  ['Jumlah pembayaran harus lebih dari nol', 400],
   ['Jumlah pembayaran melebihi sisa tagihan', 400],
+  ['Filter status tidak valid', 400],
 ]
 
 export function throwRpcError(error, fallback) {

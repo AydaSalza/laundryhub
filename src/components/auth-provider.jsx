@@ -17,13 +17,15 @@ export function AuthProvider({ children }) {
 
   const login = async (values) => {
     const result = await signIn({ data: values })
-    await refresh()
+    queryClient.clear()
+    queryClient.setQueryData(['session'], result)
     return result
   }
 
   const logout = async () => {
     await signOut()
-    await refresh()
+    queryClient.clear()
+    queryClient.setQueryData(['session'], { user: null, profile: null })
   }
 
   const value = {

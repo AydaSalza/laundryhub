@@ -8,6 +8,12 @@ export function errorMessage(error, fallback = FALLBACK) {
   const raw = error?.message
   if (typeof raw !== 'string' || !raw.trim()) return fallback
 
+  // TypeError dari fetch di browser (server mati, koneksi putus, dev server
+  // direstart di port lain, dsb.) — beri pesan yang bisa ditindaklanjuti.
+  if (/failed to fetch|networkerror|network request failed|load failed|fetch failed/i.test(raw)) {
+    return 'Tidak dapat menghubungi server. Pastikan aplikasi/dev server masih berjalan, lalu muat ulang halaman.'
+  }
+
   if (/expected object, received undefined/i.test(raw)) {
     return 'Data tidak lengkap. Silakan muat ulang halaman lalu coba lagi.'
   }

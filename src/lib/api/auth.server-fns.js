@@ -39,11 +39,16 @@ export const signIn = createServerFn({ method: 'POST' })
       data: { user },
     } = await supabase.auth.getUser()
 
-    const { data: profile } = await supabase
+    const { data: profile, error: profileError } = await supabase
       .from('profiles')
       .select('id, full_name, phone, role, created_at')
       .eq('id', authData.user.id)
       .maybeSingle()
+
+    if (profileError || !profile) {
+      await supabase.auth.signOut()
+      throw new ApiError('Profil akun tidak ditemukan. Hubungi admin laundry.', 403)
+    }
 
     return {
       user: { id: user?.id ?? authData.user.id, email: user?.email ?? data.email },
@@ -109,6 +114,7 @@ export const createCustomerByStaff = createServerFn({ method: 'POST' })
       .maybeSingle()
 
     if (profileError || !profile || profile.role !== 'customer') {
+      await admin.auth.admin.deleteUser(created.user.id).catch(() => {})
       throw new ApiError('Profil pelanggan gagal dibuat', 400)
     }
 
@@ -126,28 +132,38 @@ export const listStaff = createServerFn({ method: 'GET' }).handler(async () => {
 
   throwIfError(error, 'Gagal memuat karyawan')
 
+  const staffProfiles = data ?? []
+  if (staffProfiles.length === 0) return []
+
   const { getSupabaseAdminClient } = await import(
     '../../../lib/supabase-admin.js'
   )
   const admin = getSupabaseAdminClient()
-  const users = []
-  const perPage = 1000
+  const usersById = new Map()
+  const batchSize = 10
 
-  for (let page = 1; ; page += 1) {
-    const { data: userPage, error: userError } = await admin.auth.admin.listUsers({ page, perPage })
-    if (userError) throw new ApiError('Gagal memuat data akun karyawan.', 500)
-    users.push(...(userPage?.users ?? []))
-    if ((userPage?.users?.length ?? 0) < perPage) break
+  for (let index = 0; index < staffProfiles.length; index += batchSize) {
+    const batch = staffProfiles.slice(index, index + batchSize)
+    const results = await Promise.all(
+      batch.map((profile) => admin.auth.admin.getUserById(profile.id)),
+    )
+    for (const result of results) {
+      if (result.error) {
+        throw new ApiError('Gagal memuat data akun karyawan.', 500)
+      }
+      if (result.data?.user) {
+        usersById.set(result.data.user.id, result.data.user)
+      }
+    }
   }
 
-  const usersById = new Map(users.map((user) => [user.id, user]))
-  return (data ?? []).map((profile) => {
+  return staffProfiles.map((profile) => {
     const user = usersById.get(profile.id)
     return {
       ...profile,
       email: user?.email ?? '',
       isActive:
-        Boolean(user?.confirmed_at) &&
+        Boolean(user?.email_confirmed_at ?? user?.confirmed_at) &&
         (!user?.banned_until || new Date(user.banned_until).getTime() <= Date.now()),
     }
   })

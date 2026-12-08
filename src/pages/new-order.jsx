@@ -1,12 +1,12 @@
 import { useState } from 'react'
 
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft, ArrowRight, CheckCircle2, Plus, Save, Trash2, UserPlus } from 'lucide-react'
 
 import { createOrder, listCustomers, listServices } from '@/lib/api'
 import { formatDateTime, fromDateTimeLocalValue } from '@/lib/format'
-import { formatRupiah } from '@/lib/money'
+import { formatRupiah, roundMoney } from '@/lib/money'
 import { useToast } from '@/lib/toast-context'
 import { errorMessage } from '@/lib/error-message'
 import {
@@ -29,6 +29,7 @@ const STEPS = ['Pelanggan', 'Layanan', 'Konfirmasi']
 
 export function NewOrder() {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const toast = useToast()
   const [step, setStep] = useState(0)
   const [customerId, setCustomerId] = useState('')
@@ -47,7 +48,6 @@ export function NewOrder() {
   const servicesQuery = useQuery({
     queryKey: ['services'],
     queryFn: () => listServices(),
-    enabled: step === 1,
   })
 
   const customers = customersQuery.data ?? []
@@ -56,6 +56,8 @@ export function NewOrder() {
   const mutation = useMutation({
     mutationFn: (payload) => createOrder({ data: payload }),
     onSuccess: (order) => {
+      queryClient.invalidateQueries({ queryKey: ['orders'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       toast.success('Pesanan berhasil dibuat')
       navigate({ to: '/app/orders/$orderId', params: { orderId: order.id } })
     },
@@ -69,29 +71,46 @@ export function NewOrder() {
       setStepError('Pilih layanan dan masukkan jumlah yang lebih besar dari nol.')
       return
     }
-    setItems((current) => [
-      ...current,
-      {
-        serviceId: service.id,
-        serviceName: service.name,
-        unit: service.unit,
-        unitPrice: service.price,
-        quantity: amount,
-      },
-    ])
+    if (amount > 100000) {
+      setStepError('Jumlah layanan maksimal 100.000.')
+      return
+    }
+    setItems((current) => {
+      const existingIndex = current.findIndex((item) => item.serviceId === service.id)
+      if (existingIndex === -1) {
+        return [
+          ...current,
+          {
+            serviceId: service.id,
+            serviceName: service.name,
+            unit: service.unit,
+            unitPrice: service.price,
+            quantity: roundMoney(amount),
+          },
+        ]
+      }
+      return current.map((item, index) =>
+        index === existingIndex
+          ? { ...item, quantity: roundMoney(item.quantity + amount) }
+          : item,
+      )
+    })
     setServiceId('')
     setQuantity('')
     setStepError('')
   }
 
-  const total = items.reduce(
-    (sum, item) => sum + item.quantity * item.unitPrice,
-    0,
+  const total = roundMoney(
+    items.reduce((sum, item) => sum + roundMoney(item.quantity * item.unitPrice), 0),
   )
 
   const next = () => {
     if (step === 0 && !customerId) {
       setStepError('Pilih pelanggan sebelum melanjutkan.')
+      return
+    }
+    if (step === 1 && (serviceId || quantity)) {
+      setStepError('Klik "Tambah" untuk memasukkan layanan yang dipilih, atau kosongkan pilihan.')
       return
     }
     if (step === 1 && items.length === 0) {
@@ -224,6 +243,7 @@ export function NewOrder() {
                         id="order-quantity"
                         type="number"
                         min="0.01"
+                        max="100000"
                         step="0.01"
                         value={quantity}
                         onChange={(event) => {
@@ -256,7 +276,7 @@ export function NewOrder() {
                           </p>
                         </div>
                         <div className="flex items-center gap-2">
-                          <p className="font-bold text-ink">{formatRupiah(item.quantity * item.unitPrice)}</p>
+                          <p className="font-bold text-ink">{formatRupiah(roundMoney(item.quantity * item.unitPrice))}</p>
                           <Button
                             variant="ghost"
                             icon={Trash2}
@@ -284,6 +304,7 @@ export function NewOrder() {
                   <Textarea
                     id="new-notes"
                     rows={3}
+                    maxLength={1000}
                     value={notes}
                     onChange={(event) => setNotes(event.target.value)}
                     placeholder="Misal: jangan gunakan pelembut"
@@ -321,7 +342,7 @@ export function NewOrder() {
                         {item.quantity} {item.unit} · {item.serviceName}
                       </span>
                       <span className="font-semibold text-ink">
-                        {formatRupiah(item.quantity * item.unitPrice)}
+                        {formatRupiah(roundMoney(item.quantity * item.unitPrice))}
                       </span>
                     </li>
                   ))}
@@ -340,7 +361,10 @@ export function NewOrder() {
               icon={ArrowLeft}
               className="flex-1 sm:flex-none"
               disabled={step === 0}
-              onClick={() => setStep((current) => Math.max(current - 1, 0))}
+              onClick={() => {
+                setStepError('')
+                setStep((current) => Math.max(current - 1, 0))
+              }}
             >
               Kembali
             </Button>
