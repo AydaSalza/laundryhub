@@ -2,12 +2,22 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ClipboardList, Shirt } from 'lucide-react'
 
-import { listOrders } from '@/lib/api'
+import { getCustomerHomeSummary } from '@/lib/api'
 import { listServices } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
 import { formatDateTime } from '@/lib/format'
 import { formatRupiah } from '@/lib/money'
-import { ButtonLink, Card, EmptyState, ErrorState, LoadingState, PageHeader, SectionTitle, StatusBadge } from '@/components/ui'
+import {
+  ButtonLink,
+  Card,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageHeader,
+  PaymentBadge,
+  SectionTitle,
+  StatusBadge,
+} from '@/components/ui'
 
 export function CustomerHome() {
   const { profile } = useAuth()
@@ -18,16 +28,17 @@ export function CustomerHome() {
   })
   const ordersQuery = useQuery({
     queryKey: ['orders', 'mine'],
-    queryFn: () => listOrders(),
+    queryFn: () => getCustomerHomeSummary(),
   })
 
-  const latestOrder = ordersQuery.data?.[0]
+  const featuredOrder = ordersQuery.data?.order ?? null
+  const activeOrder = featuredOrder?.status !== 'completed' ? featuredOrder : null
 
   return (
     <>
       <PageHeader
         title={`Halo, ${profile?.full_name?.split(' ')[0] ?? 'pelanggan'}`}
-        subtitle="Berikut layanan kami dan pesanan terakhir Anda."
+        subtitle="Pantau status pesanan dan lihat layanan laundry yang tersedia."
         action={
           <ButtonLink to="/app/orders" variant="secondary" icon={ClipboardList}>
             Pesanan saya
@@ -36,7 +47,7 @@ export function CustomerHome() {
       />
 
       <section className="mb-8">
-        <SectionTitle>Pesanan terakhir</SectionTitle>
+        <SectionTitle>{activeOrder ? 'Pesanan aktif' : 'Pesanan terakhir'}</SectionTitle>
         {ordersQuery.isLoading ? (
           <LoadingState cards={1} />
         ) : ordersQuery.isError ? (
@@ -44,7 +55,7 @@ export function CustomerHome() {
             message="Gagal memuat pesanan terakhir."
             onRetry={() => ordersQuery.refetch()}
           />
-        ) : !latestOrder ? (
+        ) : !featuredOrder ? (
           <EmptyState
             icon={ClipboardList}
             title="Belum ada pesanan"
@@ -53,20 +64,34 @@ export function CustomerHome() {
         ) : (
           <Card className="p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="text-xl font-bold text-ink">{latestOrder.orderCode}</p>
+              <div className="min-w-0">
+                <p className="break-all font-mono text-base font-semibold text-ink sm:text-lg">
+                  {featuredOrder.orderCode}
+                </p>
                 <p className="mt-1 text-sm text-muted">
-                  Diterima {formatDateTime(latestOrder.receivedAt)}
+                  Diterima {formatDateTime(featuredOrder.receivedAt)}
                 </p>
               </div>
-              <StatusBadge status={latestOrder.status} />
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusBadge status={featuredOrder.status} size="compact" />
+                <PaymentBadge status={featuredOrder.paymentStatus} size="compact" />
+              </div>
             </div>
-            <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-4">
-              <p className="text-lg font-bold text-ink">{formatRupiah(latestOrder.totalAmount)}</p>
+            <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                {featuredOrder.estimatedCompletedAt ? (
+                  <p className="text-sm text-muted">
+                    Estimasi selesai {formatDateTime(featuredOrder.estimatedCompletedAt)}
+                  </p>
+                ) : null}
+                <p className="mt-1 text-lg font-bold tabular-nums text-ink">
+                  {formatRupiah(featuredOrder.totalAmount)}
+                </p>
+              </div>
               <Link
                 to="/app/orders/$orderId"
-                params={{ orderId: latestOrder.id }}
-                className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-brand hover:bg-brand/10 active:bg-brand/20"
+                params={{ orderId: featuredOrder.id }}
+                className="inline-flex min-h-11 items-center justify-center rounded-lg border border-control px-4 text-sm font-semibold text-brand hover:border-brand hover:bg-brand-container hover:text-brand-on-container active:bg-brand-container"
               >
                 Lihat detail
               </Link>

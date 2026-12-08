@@ -1,8 +1,37 @@
 import { createServerFn } from '@tanstack/react-start'
 
 import { requireRole, throwIfError } from '@/lib/server/authz.server'
+import { fetchAllRows } from '@/lib/server/query-pagination.server'
 import { ORDER_STATUSES } from '@/lib/constants'
 import { roundMoney, toNumber } from '@/lib/money'
+
+const JAKARTA_DATE_FORMATTER = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Jakarta',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+function dateKeyInJakarta(value) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+
+  const parts = Object.fromEntries(
+    JAKARTA_DATE_FORMATTER.formatToParts(date).map(({ type, value: part }) => [type, part]),
+  )
+  return `${parts.year}-${parts.month}-${parts.day}`
+}
+
+function lastSevenJakartaDates() {
+  const todayKey = dateKeyInJakarta(new Date())
+  const today = new Date(`${todayKey}T00:00:00.000Z`)
+
+  return Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(today)
+    date.setUTCDate(date.getUTCDate() + index - 6)
+    return date.toISOString().slice(0, 10)
+  })
+}
 
 /**
  * Data dashboard owner. Semua agregasi dihitung di server dari tabel inti —
@@ -12,29 +41,37 @@ export const getOwnerDashboard = createServerFn({ method: 'GET' }).handler(
   async () => {
     const { supabase } = await requireRole('owner')
 
-    const [ordersResult, paymentsResult, itemsResult, servicesResult] =
+    const [orders, payments, items, servicesResult] =
       await Promise.all([
-        supabase
-          .from('orders')
-          .select(
-            'id, order_code, status, total_amount, received_at, customer_id, employee_id',
-          )
-          .order('received_at', { ascending: false }),
-        supabase.from('payments').select('amount, payment_date, order_id'),
-        supabase
-          .from('order_items')
-          .select('service_name_snapshot, quantity, line_total'),
+        fetchAllRows(
+          () => supabase
+            .from('orders')
+            .select(
+              'id, order_code, status, total_amount, received_at, customer_id, employee_id',
+            )
+            .order('received_at', { ascending: false })
+            .order('id', { ascending: true }),
+          'Gagal memuat pesanan',
+        ),
+        fetchAllRows(
+          () => supabase
+            .from('payments')
+            .select('amount, payment_date, order_id')
+            .order('payment_date', { ascending: true })
+            .order('id', { ascending: true }),
+          'Gagal memuat pembayaran',
+        ),
+        fetchAllRows(
+          () => supabase
+            .from('order_items')
+            .select('service_name_snapshot, quantity, line_total')
+            .order('id', { ascending: true }),
+          'Gagal memuat detail pesanan',
+        ),
         supabase.from('services').select('id, name, is_active'),
       ])
 
-    throwIfError(ordersResult.error, 'Gagal memuat pesanan')
-    throwIfError(paymentsResult.error, 'Gagal memuat pembayaran')
-    throwIfError(itemsResult.error, 'Gagal memuat detail pesanan')
     throwIfError(servicesResult.error, 'Gagal memuat layanan')
-
-    const orders = ordersResult.data ?? []
-    const payments = paymentsResult.data ?? []
-    const items = itemsResult.data ?? []
 
     const paidByOrder = new Map()
     for (const payment of payments) {
@@ -56,6 +93,11 @@ export const getOwnerDashboard = createServerFn({ method: 'GET' }).handler(
         return total + Math.max(0, toNumber(order.total_amount) - paid)
       }, 0),
     )
+
+    const unpaidOrders = orders.filter((order) => {
+      const paid = paidByOrder.get(order.id) ?? 0
+      return paid < toNumber(order.total_amount)
+    }).length
 
     const ordersByStatus = Object.fromEntries(
       ORDER_STATUSES.map((status) => [
@@ -97,15 +139,18 @@ export const getOwnerDashboard = createServerFn({ method: 'GET' }).handler(
       .slice(0, 5)
       .map(toOrderSummary)
 
-    const dailyRevenue = new Map()
+    const periodDates = lastSevenJakartaDates()
+    const dailyRevenue = new Map(periodDates.map((date) => [date, 0]))
     for (const payment of payments) {
-      const day = String(payment.payment_date).slice(0, 10)
-      dailyRevenue.set(
-        day,
-        roundMoney(
-          (dailyRevenue.get(day) ?? 0) + toNumber(payment.amount),
-        ),
-      )
+      const day = dateKeyInJakarta(payment.payment_date)
+      if (!dailyRevenue.has(day)) continue
+      dailyRevenue.set(day, roundMoney(dailyRevenue.get(day) + toNumber(payment.amount)))
+    }
+
+    const dailyOrders = new Map(periodDates.map((date) => [date, 0]))
+    for (const order of orders) {
+      const day = dateKeyInJakarta(order.received_at)
+      if (dailyOrders.has(day)) dailyOrders.set(day, dailyOrders.get(day) + 1)
     }
 
     return {
@@ -115,6 +160,7 @@ export const getOwnerDashboard = createServerFn({ method: 'GET' }).handler(
         inProgressOrders: orders.length - ordersByStatus.completed,
         revenue,
         receivable,
+        unpaidOrders,
         activeServices: (servicesResult.data ?? []).filter(
           (service) => service.is_active,
         ).length,
@@ -126,16 +172,20 @@ export const getOwnerDashboard = createServerFn({ method: 'GET' }).handler(
       topServices,
       inProgressOrders,
       completedOrders,
-      dailyRevenue: [...dailyRevenue.entries()]
-        .map(([date, amount]) => ({ date, amount }))
-        .sort((a, b) => a.date.localeCompare(b.date))
-        .slice(-7),
+      dailyRevenue: [...dailyRevenue.entries()].map(([date, amount]) => ({ date, amount })),
+      dailyOrders: [...dailyOrders.entries()].map(([date, count]) => ({ date, count })),
       recentOrders: orders.slice(0, 5).map((order) => ({
         id: order.id,
         orderCode: order.order_code,
         status: order.status,
         totalAmount: toNumber(order.total_amount),
         receivedAt: order.received_at,
+        paymentStatus:
+          (paidByOrder.get(order.id) ?? 0) <= 0
+            ? 'unpaid'
+            : (paidByOrder.get(order.id) ?? 0) >= toNumber(order.total_amount)
+              ? 'paid'
+              : 'partial',
       })),
     }
   },
