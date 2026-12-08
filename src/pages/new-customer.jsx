@@ -28,6 +28,8 @@ export function NewCustomer() {
     mutationFn: (payload) => createCustomerByStaff({ data: payload }),
     onSuccess: async (data) => {
       setResult(data)
+      setForm({ fullName: '', email: '', phone: '' })
+      setErrors({})
       await queryClient.invalidateQueries({ queryKey: ['customers'] })
     },
     onError: (error) => toast.error(errorMessage(error)),
@@ -122,16 +124,28 @@ export function NewCustomer() {
           setResult(null)
           navigate({ to: '/app/customers' })
         }}
+        dismissible={false}
         title="Akun pelanggan berhasil dibuat"
         footer={
-          <Button
-            onClick={() => {
-              setResult(null)
-              navigate({ to: '/app/orders/new' })
-            }}
-          >
-            Buat pesanan sekarang
-          </Button>
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setResult(null)
+                navigate({ to: '/app/customers' })
+              }}
+            >
+              Selesai
+            </Button>
+            <Button
+              onClick={() => {
+                setResult(null)
+                navigate({ to: '/app/orders/new' })
+              }}
+            >
+              Buat pesanan sekarang
+            </Button>
+          </>
         }
       >
         <div className="space-y-4">

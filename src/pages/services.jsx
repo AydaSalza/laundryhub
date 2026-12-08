@@ -178,18 +178,20 @@ export function ServicesPage() {
       <Modal
         open={Boolean(editing)}
         onClose={() => {
+          if (mutation.isPending) return
           setEditing(null)
           setErrors({})
         }}
+        dismissible={!mutation.isPending}
         title={editing?.id ? 'Ubah layanan' : 'Tambah layanan'}
         footer={
           <>
-            <Button variant="secondary" onClick={() => { setEditing(null); setErrors({}) }}>Batal</Button>
-            <Button icon={Plus} loading={mutation.isPending} onClick={submit}>Simpan</Button>
+            <Button variant="secondary" disabled={mutation.isPending} onClick={() => { setEditing(null); setErrors({}) }}>Batal</Button>
+            <Button type="submit" form="service-form" icon={Plus} loading={mutation.isPending}>Simpan</Button>
           </>
         }
       >
-        <form onSubmit={submit} className="space-y-4" noValidate>
+        <form id="service-form" onSubmit={submit} className="space-y-4" noValidate>
           <Field label="Nama layanan" htmlFor="service-name" required error={errors.name}>
             <Input
               id="service-name"

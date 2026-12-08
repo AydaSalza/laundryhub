@@ -14,6 +14,10 @@ export const Route = createFileRoute('/login')({
 
 const EMPTY = { email: '', password: '' }
 
+// Selaras dengan validasi server (`z.email()`): wajib ada bagian lokal,
+// karakter @, domain, dan titik pada domain.
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
 function LoginPage() {
   const [values, setValues] = useState(EMPTY)
   const [errors, setErrors] = useState({})
@@ -36,7 +40,7 @@ function LoginPage() {
     event.preventDefault()
     const nextErrors = {}
 
-    if (!values.email.includes('@')) nextErrors.email = 'Masukkan alamat email yang benar'
+    if (!EMAIL_PATTERN.test(values.email.trim())) nextErrors.email = 'Masukkan alamat email yang valid'
     if (values.password.length < 6) nextErrors.password = 'Minimal 6 karakter'
 
     if (Object.keys(nextErrors).length) {

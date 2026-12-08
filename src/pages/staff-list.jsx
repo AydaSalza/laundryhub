@@ -49,6 +49,12 @@ export function StaffList() {
   const filteredEmployees = filteredStaff.filter((person) => person.role === 'employee')
   const filteredOwners = filteredStaff.filter((person) => person.role === 'owner')
 
+  const openAdd = () => {
+    setForm(EMPTY_FORM)
+    setErrors({})
+    setAdding(true)
+  }
+
   const createMutation = useMutation({
     mutationFn: (payload) => createEmployeeByOwner({ data: payload }),
     onSuccess: (employee) => {
@@ -97,7 +103,7 @@ export function StaffList() {
       <PageHeader
         title="Daftar karyawan"
         subtitle="Kelola akun owner dan karyawan yang dapat mengakses operasional LaundryHub."
-        action={<Button icon={Plus} onClick={() => { setAdding(true); setErrors({}) }}>Tambah karyawan</Button>}
+        action={<Button icon={Plus} onClick={openAdd}>Tambah karyawan</Button>}
       />
 
       {staffQuery.isLoading ? (
@@ -109,7 +115,7 @@ export function StaffList() {
           icon={UserRoundPlus}
           title="Belum ada akun operasional"
           description="Tambahkan akun karyawan untuk mulai mengatur akses operasional."
-          action={<Button icon={Plus} onClick={() => setAdding(true)}>Tambah karyawan</Button>}
+          action={<Button icon={Plus} onClick={openAdd}>Tambah karyawan</Button>}
         />
       ) : (
         <div className="space-y-6">
@@ -164,15 +170,16 @@ export function StaffList() {
         onClose={() => {
           if (!createMutation.isPending) setAdding(false)
         }}
+        dismissible={!createMutation.isPending}
         title="Tambah karyawan"
         footer={
           <>
             <Button variant="secondary" disabled={createMutation.isPending} onClick={() => setAdding(false)}>Batal</Button>
-            <Button icon={Plus} loading={createMutation.isPending} onClick={handleSubmit}>Buat akun</Button>
+            <Button type="submit" form="staff-form" icon={Plus} loading={createMutation.isPending}>Buat akun</Button>
           </>
         }
       >
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <form id="staff-form" onSubmit={handleSubmit} className="space-y-4" noValidate>
           <p className="text-sm leading-6 text-muted">
             Akun dibuat dengan role karyawan. Kata sandi sementara hanya ditampilkan sekali setelah akun berhasil dibuat.
           </p>
@@ -211,6 +218,7 @@ export function StaffList() {
       <Modal
         open={Boolean(createdEmployee)}
         onClose={() => setCreatedEmployee(null)}
+        dismissible={false}
         title="Akun karyawan dibuat"
         footer={<Button onClick={() => setCreatedEmployee(null)}>Selesai</Button>}
       >
@@ -262,7 +270,7 @@ function StaffSection({ title, count, people, showEmpty = false }) {
         <>
           <div className="hidden overflow-hidden rounded-xl border border-line bg-surface md:block">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-left">
+              <table className="w-full min-w-[860px] text-left">
                 <thead className="border-b border-line bg-canvas">
                   <tr>
                     <TableHeader>Nama lengkap</TableHeader>
@@ -270,6 +278,7 @@ function StaffSection({ title, count, people, showEmpty = false }) {
                     <TableHeader>Nomor telepon</TableHeader>
                     <TableHeader>Peran</TableHeader>
                     <TableHeader>Status akun</TableHeader>
+                    <TableHeader>Bergabung</TableHeader>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -285,6 +294,7 @@ function StaffSection({ title, count, people, showEmpty = false }) {
                       <td className="px-4 py-3.5 text-sm tabular-nums text-muted">{person.phone || '—'}</td>
                       <td className="px-4 py-3.5"><Badge size="compact" tone={person.role === 'owner' ? 'brand' : 'neutral'}>{person.role === 'owner' ? 'Owner' : 'Karyawan'}</Badge></td>
                       <td className="px-4 py-3.5"><Badge size="compact" tone={person.isActive ? 'success' : 'neutral'}>{person.isActive ? 'Aktif' : 'Nonaktif'}</Badge></td>
+                      <td className="whitespace-nowrap px-4 py-3.5 text-sm text-muted">{formatDate(person.created_at)}</td>
                     </tr>
                   ))}
                 </tbody>

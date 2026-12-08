@@ -42,10 +42,20 @@ const STATUS_TONE_CLASSES = {
   completed: 'bg-success',
 }
 
-const shortDate = (value) =>
-  new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short' }).format(
-    new Date(`${value}T00:00:00`),
-  )
+const shortDateFormatter = new Intl.DateTimeFormat('id-ID', {
+  timeZone: 'Asia/Jakarta',
+  day: '2-digit',
+  month: 'short',
+})
+
+// Nilai dari server berupa tanggal kalender (YYYY-MM-DD) dalam zona Jakarta.
+// Tanpa offset eksplisit, `new Date('...T00:00:00')` bisa bergeser satu hari
+// pada perangkat yang zona waktunya berbeda.
+const shortDate = (value) => {
+  if (!value) return '-'
+  const date = new Date(`${value}T00:00:00+07:00`)
+  return Number.isNaN(date.getTime()) ? '-' : shortDateFormatter.format(date)
+}
 
 export function OwnerDashboard() {
   const dashboardQuery = useQuery({
@@ -270,7 +280,7 @@ function TrendChart({ title, detail, data, dataKey, color, formatter, emptyMessa
         <>
           <div className="h-64" role="img" aria-label={`${title}, ${detail}`}>
             <ResponsiveContainer width="100%" height="100%">
-              <Chart data={data} margin={{ top: 12, right: 8, left: -16, bottom: 0 }}>
+              <Chart data={data} margin={{ top: 12, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid stroke="var(--color-line)" vertical={false} />
                 <XAxis
                   dataKey="date"
@@ -287,7 +297,7 @@ function TrendChart({ title, detail, data, dataKey, color, formatter, emptyMessa
                   tick={{ fill: 'var(--color-muted)', fontSize: 12 }}
                   axisLine={false}
                   tickLine={false}
-                  width={44}
+                  width={56}
                   allowDecimals={false}
                 />
                 <Tooltip

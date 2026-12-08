@@ -20,10 +20,20 @@ export function ProfilePage() {
     phone: profile?.phone ?? '',
   })
   const [nameError, setNameError] = useState('')
+  const [dirty, setDirty] = useState(false)
+
+  // Profil bisa baru tersedia setelah mount (SSR/hidrasi) atau berubah karena
+  // refresh. Sinkronkan form hanya selama pengguna belum mengubah isinya.
+  const profileName = profile?.full_name ?? ''
+  const profilePhone = profile?.phone ?? ''
+  if (!dirty && (form.fullName !== profileName || form.phone !== profilePhone)) {
+    setForm({ fullName: profileName, phone: profilePhone })
+  }
 
   const mutation = useMutation({
     mutationFn: (payload) => updateMyProfile({ data: payload }),
     onSuccess: async () => {
+      setDirty(false)
       await refresh()
       toast.success('Profil diperbarui')
     },
@@ -67,6 +77,7 @@ export function ProfilePage() {
                 value={form.fullName}
                 onChange={(event) => {
                   setForm((current) => ({ ...current, fullName: event.target.value }))
+                  setDirty(true)
                   setNameError('')
                 }}
               />
@@ -76,7 +87,10 @@ export function ProfilePage() {
                 id="profile-phone"
                 type="tel"
                 value={form.phone}
-                onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))}
+                onChange={(event) => {
+                  setForm((current) => ({ ...current, phone: event.target.value }))
+                  setDirty(true)
+                }}
                 placeholder="08xxxxxxxxxx"
               />
             </Field>

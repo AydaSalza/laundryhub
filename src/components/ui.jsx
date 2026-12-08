@@ -433,15 +433,20 @@ export function SegmentedTabs({ tabs, value, onChange, label = 'Pilih bagian' })
   )
 }
 
-export function Modal({ open, onClose, title, children, footer }) {
+export function Modal({ open, onClose, title, children, footer, dismissible = true }) {
   const titleId = useId()
   const dialogRef = useRef(null)
   const restoreRef = useRef(null)
   const onCloseRef = useRef(onClose)
+  const dismissibleRef = useRef(dismissible)
 
   useEffect(() => {
     onCloseRef.current = onClose
   }, [onClose])
+
+  useEffect(() => {
+    dismissibleRef.current = dismissible
+  }, [dismissible])
 
   useEffect(() => {
     if (!open) return undefined
@@ -462,7 +467,7 @@ export function Modal({ open, onClose, title, children, footer }) {
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
         event.preventDefault()
-        onCloseRef.current()
+        if (dismissibleRef.current) onCloseRef.current()
         return
       }
       if (event.key !== 'Tab') return
@@ -502,7 +507,7 @@ export function Modal({ open, onClose, title, children, footer }) {
         tabIndex={-1}
         aria-hidden="true"
         className="modal-backdrop absolute inset-0 bg-ink/50"
-        onClick={() => onCloseRef.current()}
+        onClick={dismissible ? () => onCloseRef.current() : undefined}
       />
       <div
         ref={dialogRef}
@@ -514,7 +519,9 @@ export function Modal({ open, onClose, title, children, footer }) {
       >
         <div className="mb-4 flex items-start justify-between gap-4">
           <h2 id={titleId} className="text-xl font-bold text-ink">{title}</h2>
-          <IconButton label="Tutup" icon={X} onClick={() => onCloseRef.current()} />
+          {dismissible ? (
+            <IconButton label="Tutup" icon={X} onClick={() => onCloseRef.current()} />
+          ) : null}
         </div>
         {children}
         {footer ? <div className="mt-5 flex flex-wrap justify-end gap-2">{footer}</div> : null}
