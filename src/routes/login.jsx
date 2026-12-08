@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { LockKeyhole, LogIn, Mail, WashingMachine } from 'lucide-react'
+import { Eye, EyeOff, LockKeyhole, LogIn, Mail, WashingMachine } from 'lucide-react'
 
 import { useAuth } from '@/lib/auth-context'
 import { useToast } from '@/lib/toast-context'
@@ -18,6 +18,7 @@ function LoginPage() {
   const [values, setValues] = useState(EMPTY)
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   const { login, profile, isLoading } = useAuth()
   const navigate = useNavigate()
   const toast = useToast()
@@ -100,20 +101,33 @@ function LoginPage() {
                 />
                 <Input
                   id="password"
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
-                  className="pl-11"
+                  className="pl-11 pr-12"
                   value={values.password}
                   onChange={update('password')}
                   placeholder="••••••••"
                   error={errors.password}
                   aria-describedby={errors.password ? 'password-error' : undefined}
                 />
+                <button
+                  type="button"
+                  className="absolute right-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-lg text-muted transition-colors hover:bg-canvas hover:text-ink active:bg-line"
+                  aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((visible) => !visible)}
+                >
+                  {showPassword ? (
+                    <EyeOff aria-hidden="true" className="size-5" />
+                  ) : (
+                    <Eye aria-hidden="true" className="size-5" />
+                  )}
+                </button>
               </div>
             </Field>
 
             {errors.form ? (
-              <p role="alert" className="rounded-lg border border-danger/20 bg-danger/10 p-3 text-sm font-semibold text-danger">
+              <p role="alert" className="rounded-lg border border-danger/20 bg-danger-container p-3 text-sm font-semibold text-danger-on-container">
                 {errors.form}
               </p>
             ) : null}
