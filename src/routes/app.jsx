@@ -4,7 +4,9 @@ import { AppShell } from '@/components/app-shell'
 import { requireSession } from '@/lib/auth-route'
 
 export const Route = createFileRoute('/app')({
-  beforeLoad: async () => ({ session: await requireSession() }),
+  beforeLoad: async ({ context }) => ({
+    session: await requireSession(context.queryClient),
+  }),
   component: AppLayout,
 })
 

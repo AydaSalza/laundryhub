@@ -1,9 +1,19 @@
+import { Suspense, lazy } from 'react'
+
 import { createFileRoute } from '@tanstack/react-router'
 
 import { useAuth } from '@/lib/auth-context'
-import { CustomerHome } from '@/pages/customer-home'
-import { OwnerDashboard } from '@/pages/owner-dashboard'
-import { StaffHome } from '@/pages/staff-home'
+import { LoadingState } from '@/components/ui'
+
+const CustomerHome = lazy(() =>
+  import('@/pages/customer-home').then((mod) => ({ default: mod.CustomerHome })),
+)
+const OwnerDashboard = lazy(() =>
+  import('@/pages/owner-dashboard').then((mod) => ({ default: mod.OwnerDashboard })),
+)
+const StaffHome = lazy(() =>
+  import('@/pages/staff-home').then((mod) => ({ default: mod.StaffHome })),
+)
 
 export const Route = createFileRoute('/app/')({
   component: AppIndex,
@@ -12,7 +22,15 @@ export const Route = createFileRoute('/app/')({
 function AppIndex() {
   const { profile } = useAuth()
 
-  if (profile?.role === 'customer') return <CustomerHome />
-  if (profile?.role === 'owner') return <OwnerDashboard />
-  return <StaffHome />
+  return (
+    <Suspense fallback={<LoadingState label="Memuat halaman…" cards={3} />}>
+      {profile?.role === 'customer' ? (
+        <CustomerHome />
+      ) : profile?.role === 'owner' ? (
+        <OwnerDashboard />
+      ) : (
+        <StaffHome />
+      )}
+    </Suspense>
+  )
 }

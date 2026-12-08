@@ -2,9 +2,15 @@ import { isRedirect, redirect } from '@tanstack/react-router'
 
 import { getSession } from '@/lib/api'
 
-export async function requireSession() {
+export async function requireSession(queryClient) {
   try {
-    const session = await getSession()
+    const session = queryClient
+      ? await queryClient.ensureQueryData({
+          queryKey: ['session'],
+          queryFn: () => getSession(),
+          staleTime: 60_000,
+        })
+      : await getSession()
 
     if (!session.user || !session.profile) {
       throw redirect({ to: '/login', replace: true })

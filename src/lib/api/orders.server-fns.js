@@ -70,6 +70,7 @@ function normalizeDate(value, endOfDay = false) {
 const orderFilters = z
   .object({
     status: z.enum(ORDER_STATUSES).optional(),
+    statusGroup: z.enum(['in_progress', 'completed']).optional(),
     customerId: z.uuid().optional(),
     fromDate: dateInput.optional(),
     toDate: dateInput.optional(),
@@ -79,9 +80,30 @@ const orderFilters = z
   })
   .optional()
 
+function normalizePagedOrder(order) {
+  return {
+    id: order.id,
+    orderCode: order.orderCode,
+    customerId: order.customerId,
+    customerName: order.customerName ?? null,
+    employeeId: order.employeeId,
+    employeeName: order.employeeName ?? null,
+    receivedAt: order.receivedAt,
+    estimatedCompletedAt: order.estimatedCompletedAt,
+    completedAt: order.completedAt,
+    status: order.status,
+    totalAmount: roundMoney(order.totalAmount),
+    notes: order.notes,
+    createdAt: order.createdAt,
+    updatedAt: order.updatedAt,
+    paidAmount: roundMoney(order.paidAmount),
+    paymentStatus: order.paymentStatus,
+  }
+}
+
 /**
  * Daftar pesanan sesuai hak akses (staff: semua; customer: punya sendiri).
- * Filter diterapkan di server dan tetap tunduk pada RLS.
+ * Filter, pencarian, dan pagination dijalankan langsung di PostgreSQL (RLS aktif).
  */
 export const listOrders = createServerFn({ method: 'GET' })
   .validator(orderFilters)
@@ -89,122 +111,28 @@ export const listOrders = createServerFn({ method: 'GET' })
     const filters = data ?? {}
     const { supabase } = await requireUser()
 
-    let searchCondition = ''
-    const term = filters.search?.trim()
-    if (term) {
-      // Karakter khusus PostgREST dibuang agar pola ilike tetap aman.
-      const safeTerm = term.replace(/[%,()\\]/g, ' ').trim()
-      if (safeTerm) {
-        const pattern = `%${safeTerm}%`
-        const [codeRows, nameRows, phoneRows] = await Promise.all([
-          fetchAllRows(
-            () => supabase.from('orders').select('id').ilike('order_code', pattern),
-            'Gagal mencari pesanan',
-          ),
-          fetchAllRows(
-            () => supabase.from('profiles').select('id').ilike('full_name', pattern),
-            'Gagal mencari pelanggan',
-          ),
-          fetchAllRows(
-            () => supabase.from('profiles').select('id').ilike('phone', pattern),
-            'Gagal mencari pelanggan',
-          ),
-        ])
-
-        const codeIds = [...new Set(codeRows.map((row) => row.id))]
-        const customerIds = [
-          ...new Set([
-            ...nameRows.map((row) => row.id),
-            ...phoneRows.map((row) => row.id),
-          ]),
-        ]
-
-        const conditions = []
-        if (codeIds.length) conditions.push(`id.in.(${codeIds.join(',')})`)
-        if (customerIds.length) {
-          conditions.push(`customer_id.in.(${customerIds.join(',')})`)
-        }
-        if (conditions.length === 0) return []
-
-        searchCondition = conditions.join(',')
-      }
-    }
-
     const isPaginated = filters.page !== undefined
     const page = filters.page ?? 1
     const pageSize = filters.pageSize ?? 8
+    const term = filters.search?.trim() || null
 
-    const createOrdersQuery = () => {
-      let query = supabase
-        .from('orders')
-        .select(orderColumns, isPaginated ? { count: 'exact' } : undefined)
-        .order('received_at', { ascending: false })
-        .order('id', { ascending: true })
-
-      if (filters.status) query = query.eq('status', filters.status)
-      if (filters.customerId) query = query.eq('customer_id', filters.customerId)
-      if (filters.fromDate) {
-        query = query.gte('received_at', normalizeDate(filters.fromDate))
-      }
-      if (filters.toDate) {
-        query = query.lte('received_at', normalizeDate(filters.toDate, true))
-      }
-      if (searchCondition) query = query.or(searchCondition)
-
-      return query
-    }
-
-    let orders
-    let total = null
-    if (isPaginated) {
-      const result = await createOrdersQuery().range(
-        (page - 1) * pageSize,
-        page * pageSize - 1,
-      )
-      throwIfError(result.error, 'Gagal memuat pesanan')
-      orders = result.data ?? []
-      total = result.count ?? orders.length
-    } else {
-      orders = await fetchAllRows(createOrdersQuery, 'Gagal memuat pesanan')
-    }
-
-    const payments = isPaginated
-      ? orders.length === 0
-        ? []
-        : await fetchAllRows(
-            () =>
-              supabase
-                .from('payments')
-                .select('order_id, amount')
-                .in('order_id', orders.map((order) => order.id)),
-            'Gagal memuat pembayaran',
-          )
-      : await fetchAllRows(
-          () => supabase.from('payments').select('order_id, amount'),
-          'Gagal memuat pembayaran',
-        )
-
-    const paidByOrder = new Map()
-    for (const payment of payments) {
-      paidByOrder.set(
-        payment.order_id,
-        roundMoney((paidByOrder.get(payment.order_id) ?? 0) + toNumber(payment.amount)),
-      )
-    }
-
-    const profilesById = await loadProfiles(supabase, orders)
-    const result = orders.map((order) => {
-      const paidAmount = roundMoney(paidByOrder.get(order.id) ?? 0)
-      const totalAmount = toNumber(order.total_amount)
-      return {
-        ...normalizeOrder(order, profilesById),
-        paidAmount,
-        paymentStatus:
-          paidAmount <= 0 ? 'unpaid' : paidAmount >= totalAmount ? 'paid' : 'partial',
-      }
+    const { data: result, error } = await supabase.rpc('search_orders_page', {
+      p_status: filters.status ?? null,
+      p_status_group: filters.statusGroup ?? null,
+      p_customer_id: filters.customerId ?? null,
+      p_from_ts: filters.fromDate ? normalizeDate(filters.fromDate) : null,
+      p_to_ts: filters.toDate ? normalizeDate(filters.toDate, true) : null,
+      p_search: term,
+      p_limit: isPaginated ? pageSize : null,
+      p_offset: isPaginated ? (page - 1) * pageSize : 0,
     })
 
-    return isPaginated ? { items: result, total, page, pageSize } : result
+    throwRpcError(error, 'Gagal memuat pesanan')
+
+    const items = (result?.items ?? []).map(normalizePagedOrder)
+    const total = toNumber(result?.total, items.length)
+
+    return isPaginated ? { items, total, page, pageSize } : items
   },
 )
 
@@ -238,17 +166,19 @@ export const getStaffHomeSummary = createServerFn({ method: 'GET' }).handler(
     throwIfError(recentResult.error, 'Gagal memuat pesanan terbaru')
 
     const recentOrders = recentResult.data ?? []
-    const payments = recentOrders.length
-      ? await fetchAllRows(
-          () =>
-            supabase
-              .from('payments')
-              .select('order_id, amount')
-              .in('order_id', recentOrders.map((order) => order.id)),
-          'Gagal memuat pembayaran',
-        )
-      : []
-    const profilesById = await loadProfiles(supabase, recentOrders)
+    const [payments, profilesById] = await Promise.all([
+      recentOrders.length
+        ? fetchAllRows(
+            () =>
+              supabase
+                .from('payments')
+                .select('order_id, amount')
+                .in('order_id', recentOrders.map((order) => order.id)),
+            'Gagal memuat pembayaran',
+          )
+        : Promise.resolve([]),
+      loadProfiles(supabase, recentOrders),
+    ])
     const paidByOrder = new Map()
 
     for (const payment of payments) {
@@ -334,9 +264,8 @@ async function loadOrderDetail(supabase, orderId) {
   throwIfError(error, 'Gagal memuat pesanan')
   if (!order) throw new ApiError('Pesanan tidak ditemukan', 404)
 
-  const profilesById = await loadProfiles(supabase, [order])
-
-  const [itemsResult, historyResult, paymentsResult] = await Promise.all([
+  const [profilesById, itemsResult, historyResult, paymentsResult] = await Promise.all([
+    loadProfiles(supabase, [order]),
     supabase
       .from('order_items')
       .select(
@@ -419,14 +348,16 @@ export const listCustomers = createServerFn({ method: 'GET' }).handler(
   async () => {
     const { supabase } = await requireRole('employee')
 
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('id, full_name, phone, created_at')
-      .eq('role', 'customer')
-      .order('full_name', { ascending: true })
-
-    throwIfError(error, 'Gagal memuat pelanggan')
-    return data ?? []
+    return fetchAllRows(
+      () =>
+        supabase
+          .from('profiles')
+          .select('id, full_name, phone, created_at')
+          .eq('role', 'customer')
+          .order('full_name', { ascending: true })
+          .order('id', { ascending: true }),
+      'Gagal memuat pelanggan',
+    )
   },
 )
 

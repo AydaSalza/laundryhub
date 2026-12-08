@@ -1,11 +1,12 @@
-import { useState } from 'react'
-
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { HeadContent, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
 
 import appCss from '@/styles.css?url'
 import { AuthProvider } from '@/components/auth-provider'
 import { ToastProvider } from '@/components/toast'
+import { createQueryClient } from '@/router'
+
+const fallbackQueryClient = createQueryClient()
 
 export const Route = createRootRoute({
   head: () => ({
@@ -38,6 +39,7 @@ export const Route = createRootRoute({
     ],
   }),
   shellComponent: RootDocument,
+  component: RootComponent,
   notFoundComponent: () => (
     <div className="grid min-h-screen place-items-center px-4 text-center">
       <div>
@@ -51,32 +53,29 @@ export const Route = createRootRoute({
 })
 
 function RootDocument({ children }) {
-  const [queryClient] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          queries: {
-            staleTime: 30_000,
-            refetchOnWindowFocus: false,
-            retry: 1,
-          },
-        },
-      }),
-  )
-
   return (
     <html lang="id" suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
       <body className="antialiased">
-        <QueryClientProvider client={queryClient}>
-          <AuthProvider>
-            <ToastProvider>{children}</ToastProvider>
-          </AuthProvider>
-        </QueryClientProvider>
+        {children}
         <Scripts />
       </body>
     </html>
+  )
+}
+
+function RootComponent() {
+  const { queryClient } = Route.useRouteContext()
+
+  return (
+    <QueryClientProvider client={queryClient ?? fallbackQueryClient}>
+      <AuthProvider>
+        <ToastProvider>
+          <Outlet />
+        </ToastProvider>
+      </AuthProvider>
+    </QueryClientProvider>
   )
 }
