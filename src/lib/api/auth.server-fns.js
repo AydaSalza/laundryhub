@@ -62,9 +62,9 @@ export const signIn = createServerFn({ method: 'POST' })
 export const createCustomerByStaff = createServerFn({ method: 'POST' })
   .validator(
     z.object({
-      fullName: z.string().min(2).max(150),
+      fullName: z.string().trim().min(2).max(150),
       email: z.email().transform((value) => value.trim().toLowerCase()),
-      phone: z.string().max(30).optional(),
+      phone: z.string().trim().max(30).optional(),
     }),
   )
   .handler(async ({ data }) => {
@@ -115,10 +115,9 @@ export const createCustomerByStaff = createServerFn({ method: 'POST' })
     return { ...profile, email: created.user.email, temporaryPassword }
   })
 
-/** Daftar owner & karyawan — owner saja. */
+/** Daftar akun owner dan karyawan beserta status akun. Owner saja. */
 export const listStaff = createServerFn({ method: 'GET' }).handler(async () => {
   const { supabase } = await requireRole('owner')
-
   const { data, error } = await supabase
     .from('profiles')
     .select('id, full_name, phone, role, created_at')
@@ -126,8 +125,97 @@ export const listStaff = createServerFn({ method: 'GET' }).handler(async () => {
     .order('full_name', { ascending: true })
 
   throwIfError(error, 'Gagal memuat karyawan')
-  return data ?? []
+
+  const { getSupabaseAdminClient } = await import(
+    '../../../lib/supabase-admin.js'
+  )
+  const admin = getSupabaseAdminClient()
+  const users = []
+  const perPage = 1000
+
+  for (let page = 1; ; page += 1) {
+    const { data: userPage, error: userError } = await admin.auth.admin.listUsers({ page, perPage })
+    if (userError) throw new ApiError('Gagal memuat data akun karyawan.', 500)
+    users.push(...(userPage?.users ?? []))
+    if ((userPage?.users?.length ?? 0) < perPage) break
+  }
+
+  const usersById = new Map(users.map((user) => [user.id, user]))
+  return (data ?? []).map((profile) => {
+    const user = usersById.get(profile.id)
+    return {
+      ...profile,
+      email: user?.email ?? '',
+      isActive:
+        Boolean(user?.confirmed_at) &&
+        (!user?.banned_until || new Date(user.banned_until).getTime() <= Date.now()),
+    }
+  })
 })
+
+/** Owner membuat akun karyawan; role dan kredensial ditetapkan server. */
+export const createEmployeeByOwner = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      fullName: z.string().trim().min(2).max(150),
+      email: z.email().transform((value) => value.trim().toLowerCase()),
+      phone: z.string().trim().max(30).optional(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    await requireRole('owner')
+
+    const { randomBytes } = await import('node:crypto')
+    const { getSupabaseAdminClient } = await import(
+      '../../../lib/supabase-admin.js'
+    )
+    const admin = getSupabaseAdminClient()
+    const temporaryPassword = `${randomBytes(12).toString('base64url')}Aa1!`
+    const { data: created, error } = await admin.auth.admin.createUser({
+      email: data.email,
+      password: temporaryPassword,
+      email_confirm: true,
+      user_metadata: {
+        full_name: data.fullName.trim(),
+        phone: data.phone?.trim() || null,
+      },
+    })
+
+    if (error) {
+      const isDuplicate =
+        error.code === 'email_exists' || /already|registered|exists/i.test(error.message ?? '')
+      throw new ApiError(
+        isDuplicate ? 'Email sudah digunakan.' : 'Gagal membuat akun karyawan.',
+        400,
+      )
+    }
+
+    if (!created.user) throw new ApiError('Gagal membuat akun karyawan.', 400)
+
+    const { data: profile, error: profileError } = await admin
+      .from('profiles')
+      .update({ role: 'employee' })
+      .eq('id', created.user.id)
+      .select('id, full_name, phone, role, created_at')
+      .maybeSingle()
+
+    if (profileError || !profile || profile.role !== 'employee') {
+      const { error: rollbackError } = await admin.auth.admin.deleteUser(created.user.id)
+      throw new ApiError(
+        rollbackError
+          ? 'Profil karyawan gagal dibuat. Hubungi administrator untuk memeriksa akun baru.'
+          : 'Profil karyawan gagal dibuat. Akun baru sudah dibatalkan.',
+        500,
+      )
+    }
+
+    return {
+      ...profile,
+      email: created.user.email ?? data.email,
+      isActive: true,
+      temporaryPassword,
+    }
+  })
 
 export const signOut = createServerFn({ method: 'POST' }).handler(async () => {
   const { getSupabaseServerClient } = await import(
@@ -144,8 +232,8 @@ export const signOut = createServerFn({ method: 'POST' }).handler(async () => {
 export const updateMyProfile = createServerFn({ method: 'POST' })
   .validator(
     z.object({
-      fullName: z.string().min(2).max(150).optional(),
-      phone: z.string().max(30).nullable().optional(),
+      fullName: z.string().trim().min(2).max(150).optional(),
+      phone: z.string().trim().max(30).nullable().optional(),
     }),
   )
   .handler(async ({ data }) => {

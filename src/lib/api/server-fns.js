@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 
+import { requireRole } from '@/lib/server/authz.server'
 import { getDbHealth } from '@/lib/server/db-health.server'
 
 /**
@@ -11,6 +12,11 @@ import { getDbHealth } from '@/lib/server/db-health.server'
  */
 export const checkDbHealth = createServerFn({ method: 'GET' }).handler(
   async () => {
-    return await getDbHealth()
+    await requireRole('owner')
+    const health = await getDbHealth()
+
+    return health.ok
+      ? { ok: true, serverTime: health.serverTime }
+      : { ok: false, message: health.message }
   },
 )

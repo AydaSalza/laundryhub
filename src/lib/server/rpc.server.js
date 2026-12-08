@@ -10,6 +10,7 @@ const KNOWN_ERRORS = [
   ['Layanan tidak ditemukan', 400],
   ['Jumlah layanan harus lebih dari nol', 400],
   ['Pesanan yang sudah selesai tidak dapat diubah', 400],
+  ['Pesanan dengan pembayaran tidak dapat mengubah layanan', 400],
   ['Status harus berurutan', 400],
   ['Jumlah pembayaran melebihi sisa tagihan', 400],
 ]
