@@ -7,10 +7,10 @@
     "node": "22"
   },
   "scripts": {
-    "dev": "tsr generate && vite dev",
-    "build": "tsr generate && vite build",
+    "dev": "node scripts/generate-routes.mjs && vite dev",
+    "build": "node scripts/generate-routes.mjs && vite build",
     "start": "node .output/server/index.mjs",
-    "generate-routes": "tsr generate",
+    "generate-routes": "node scripts/generate-routes.mjs",
     "lint": "eslint .",
     "check": "npm run lint && npm run build",
     "preview": "vite preview",
