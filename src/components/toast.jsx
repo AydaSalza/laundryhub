@@ -5,9 +5,9 @@ import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react'
 import { ToastContext } from '@/lib/toast-context'
 
 const TONES = {
-  success: { icon: CheckCircle2, className: 'border-success/30 bg-success/10 text-success' },
-  error: { icon: AlertCircle, className: 'border-danger/30 bg-danger/10 text-danger' },
-  info: { icon: Info, className: 'border-info/30 bg-info/10 text-info' },
+  success: { icon: CheckCircle2, className: 'border-success/30 bg-success-container text-success-on-container' },
+  error: { icon: AlertCircle, className: 'border-danger/30 bg-danger-container text-danger-on-container' },
+  info: { icon: Info, className: 'border-info/30 bg-info-container text-info-on-container' },
 }
 
 export function ToastProvider({ children }) {
@@ -52,7 +52,7 @@ export function ToastProvider({ children }) {
             <div
               key={item.id}
               role={item.tone === 'error' ? 'alert' : 'status'}
-              className={`pointer-events-auto flex items-start gap-3 rounded-xl border p-3 shadow-card ${tone.className}`}
+              className={`toast-enter pointer-events-auto flex items-start gap-3 rounded-xl border p-3 shadow-overlay ${tone.className}`}
             >
               <Icon aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
               <p className="flex-1 text-sm font-semibold">{item.message}</p>

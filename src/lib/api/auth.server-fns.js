@@ -39,11 +39,16 @@ export const signIn = createServerFn({ method: 'POST' })
       data: { user },
     } = await supabase.auth.getUser()
 
-    const { data: profile } = await supabase
+    const { data: profile, error: profileError } = await supabase
       .from('profiles')
       .select('id, full_name, phone, role, created_at')
       .eq('id', authData.user.id)
       .maybeSingle()
+
+    if (profileError || !profile) {
+      await supabase.auth.signOut()
+      throw new ApiError('Profil akun tidak ditemukan. Hubungi admin laundry.', 403)
+    }
 
     return {
       user: { id: user?.id ?? authData.user.id, email: user?.email ?? data.email },
@@ -62,9 +67,9 @@ export const signIn = createServerFn({ method: 'POST' })
 export const createCustomerByStaff = createServerFn({ method: 'POST' })
   .validator(
     z.object({
-      fullName: z.string().min(2).max(150),
+      fullName: z.string().trim().min(2).max(150),
       email: z.email().transform((value) => value.trim().toLowerCase()),
-      phone: z.string().max(30).optional(),
+      phone: z.string().trim().max(30).optional(),
     }),
   )
   .handler(async ({ data }) => {
@@ -109,16 +114,16 @@ export const createCustomerByStaff = createServerFn({ method: 'POST' })
       .maybeSingle()
 
     if (profileError || !profile || profile.role !== 'customer') {
+      await admin.auth.admin.deleteUser(created.user.id).catch(() => {})
       throw new ApiError('Profil pelanggan gagal dibuat', 400)
     }
 
     return { ...profile, email: created.user.email, temporaryPassword }
   })
 
-/** Daftar owner & karyawan — owner saja. */
+/** Daftar akun owner dan karyawan beserta status akun. Owner saja. */
 export const listStaff = createServerFn({ method: 'GET' }).handler(async () => {
   const { supabase } = await requireRole('owner')
-
   const { data, error } = await supabase
     .from('profiles')
     .select('id, full_name, phone, role, created_at')
@@ -126,8 +131,107 @@ export const listStaff = createServerFn({ method: 'GET' }).handler(async () => {
     .order('full_name', { ascending: true })
 
   throwIfError(error, 'Gagal memuat karyawan')
-  return data ?? []
+
+  const staffProfiles = data ?? []
+  if (staffProfiles.length === 0) return []
+
+  const { getSupabaseAdminClient } = await import(
+    '../../../lib/supabase-admin.js'
+  )
+  const admin = getSupabaseAdminClient()
+  const usersById = new Map()
+  const batchSize = 10
+
+  for (let index = 0; index < staffProfiles.length; index += batchSize) {
+    const batch = staffProfiles.slice(index, index + batchSize)
+    const results = await Promise.all(
+      batch.map((profile) => admin.auth.admin.getUserById(profile.id)),
+    )
+    for (const result of results) {
+      if (result.error) {
+        throw new ApiError('Gagal memuat data akun karyawan.', 500)
+      }
+      if (result.data?.user) {
+        usersById.set(result.data.user.id, result.data.user)
+      }
+    }
+  }
+
+  return staffProfiles.map((profile) => {
+    const user = usersById.get(profile.id)
+    return {
+      ...profile,
+      email: user?.email ?? '',
+      isActive:
+        Boolean(user?.email_confirmed_at ?? user?.confirmed_at) &&
+        (!user?.banned_until || new Date(user.banned_until).getTime() <= Date.now()),
+    }
+  })
 })
+
+/** Owner membuat akun karyawan; role dan kredensial ditetapkan server. */
+export const createEmployeeByOwner = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      fullName: z.string().trim().min(2).max(150),
+      email: z.email().transform((value) => value.trim().toLowerCase()),
+      phone: z.string().trim().max(30).optional(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    await requireRole('owner')
+
+    const { randomBytes } = await import('node:crypto')
+    const { getSupabaseAdminClient } = await import(
+      '../../../lib/supabase-admin.js'
+    )
+    const admin = getSupabaseAdminClient()
+    const temporaryPassword = `${randomBytes(12).toString('base64url')}Aa1!`
+    const { data: created, error } = await admin.auth.admin.createUser({
+      email: data.email,
+      password: temporaryPassword,
+      email_confirm: true,
+      user_metadata: {
+        full_name: data.fullName.trim(),
+        phone: data.phone?.trim() || null,
+      },
+    })
+
+    if (error) {
+      const isDuplicate =
+        error.code === 'email_exists' || /already|registered|exists/i.test(error.message ?? '')
+      throw new ApiError(
+        isDuplicate ? 'Email sudah digunakan.' : 'Gagal membuat akun karyawan.',
+        400,
+      )
+    }
+
+    if (!created.user) throw new ApiError('Gagal membuat akun karyawan.', 400)
+
+    const { data: profile, error: profileError } = await admin
+      .from('profiles')
+      .update({ role: 'employee' })
+      .eq('id', created.user.id)
+      .select('id, full_name, phone, role, created_at')
+      .maybeSingle()
+
+    if (profileError || !profile || profile.role !== 'employee') {
+      const { error: rollbackError } = await admin.auth.admin.deleteUser(created.user.id)
+      throw new ApiError(
+        rollbackError
+          ? 'Profil karyawan gagal dibuat. Hubungi administrator untuk memeriksa akun baru.'
+          : 'Profil karyawan gagal dibuat. Akun baru sudah dibatalkan.',
+        500,
+      )
+    }
+
+    return {
+      ...profile,
+      email: created.user.email ?? data.email,
+      isActive: true,
+      temporaryPassword,
+    }
+  })
 
 export const signOut = createServerFn({ method: 'POST' }).handler(async () => {
   const { getSupabaseServerClient } = await import(
@@ -144,8 +248,8 @@ export const signOut = createServerFn({ method: 'POST' }).handler(async () => {
 export const updateMyProfile = createServerFn({ method: 'POST' })
   .validator(
     z.object({
-      fullName: z.string().min(2).max(150).optional(),
-      phone: z.string().max(30).nullable().optional(),
+      fullName: z.string().trim().min(2).max(150).optional(),
+      phone: z.string().trim().max(30).nullable().optional(),
     }),
   )
   .handler(async ({ data }) => {

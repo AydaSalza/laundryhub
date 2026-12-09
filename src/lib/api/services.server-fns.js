@@ -61,8 +61,8 @@ export const getService = createServerFn({ method: 'GET' })
 export const createService = createServerFn({ method: 'POST' })
   .validator(
     z.object({
-      name: z.string().min(2).max(150),
-      description: z.string().max(1000).nullable().optional(),
+      name: z.string().trim().min(2).max(150),
+      description: z.string().trim().max(1000).nullable().optional(),
       unit: z.enum(SERVICE_UNITS),
       price: z.number().positive(),
       isActive: z.boolean().default(true),
@@ -91,8 +91,8 @@ export const updateService = createServerFn({ method: 'POST' })
   .validator(
     z.object({
       id: z.uuid(),
-      name: z.string().min(2).max(150).optional(),
-      description: z.string().max(1000).nullable().optional(),
+      name: z.string().trim().min(2).max(150).optional(),
+      description: z.string().trim().max(1000).nullable().optional(),
       unit: z.enum(SERVICE_UNITS).optional(),
       price: z.number().positive().optional(),
       isActive: z.boolean().optional(),

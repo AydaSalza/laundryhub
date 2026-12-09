@@ -8,6 +8,7 @@ import {
   throwIfError,
 } from '@/lib/server/authz.server'
 import { throwRpcError } from '@/lib/server/rpc.server'
+import { fetchAllRows } from '@/lib/server/query-pagination.server'
 import { ORDER_STATUSES } from '@/lib/constants'
 import { roundMoney, toNumber } from '@/lib/money'
 
@@ -59,7 +60,9 @@ const dateInput = z.string().refine(
 
 function normalizeDate(value, endOfDay = false) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return `${value}T${endOfDay ? '23:59:59.999' : '00:00:00.000'}Z`
+    // Date picker mengirim tanggal kalender lokal LaundryHub (WIB), bukan UTC.
+    // Offset eksplisit mencegah order di sekitar tengah malam berpindah tanggal.
+    return `${value}T${endOfDay ? '23:59:59.999' : '00:00:00.000'}+07:00`
   }
   return value
 }
@@ -67,16 +70,40 @@ function normalizeDate(value, endOfDay = false) {
 const orderFilters = z
   .object({
     status: z.enum(ORDER_STATUSES).optional(),
+    statusGroup: z.enum(['in_progress', 'completed']).optional(),
     customerId: z.uuid().optional(),
     fromDate: dateInput.optional(),
     toDate: dateInput.optional(),
     search: z.string().max(100).optional(),
+    page: z.number().int().min(1).optional(),
+    pageSize: z.number().int().min(1).max(50).optional(),
   })
   .optional()
 
+function normalizePagedOrder(order) {
+  return {
+    id: order.id,
+    orderCode: order.orderCode,
+    customerId: order.customerId,
+    customerName: order.customerName ?? null,
+    employeeId: order.employeeId,
+    employeeName: order.employeeName ?? null,
+    receivedAt: order.receivedAt,
+    estimatedCompletedAt: order.estimatedCompletedAt,
+    completedAt: order.completedAt,
+    status: order.status,
+    totalAmount: roundMoney(order.totalAmount),
+    notes: order.notes,
+    createdAt: order.createdAt,
+    updatedAt: order.updatedAt,
+    paidAmount: roundMoney(order.paidAmount),
+    paymentStatus: order.paymentStatus,
+  }
+}
+
 /**
  * Daftar pesanan sesuai hak akses (staff: semua; customer: punya sendiri).
- * Filter diterapkan di server dan tetap tunduk pada RLS.
+ * Filter, pencarian, dan pagination dijalankan langsung di PostgreSQL (RLS aktif).
  */
 export const listOrders = createServerFn({ method: 'GET' })
   .validator(orderFilters)
@@ -84,82 +111,145 @@ export const listOrders = createServerFn({ method: 'GET' })
     const filters = data ?? {}
     const { supabase } = await requireUser()
 
-    let query = supabase
-      .from('orders')
-      .select(orderColumns)
-      .order('received_at', { ascending: false })
+    const isPaginated = filters.page !== undefined
+    const page = filters.page ?? 1
+    const pageSize = filters.pageSize ?? 8
+    const term = filters.search?.trim() || null
 
-    if (filters.status) query = query.eq('status', filters.status)
-    if (filters.customerId) query = query.eq('customer_id', filters.customerId)
-    if (filters.fromDate) {
-      query = query.gte('received_at', normalizeDate(filters.fromDate))
-    }
-    if (filters.toDate) {
-      query = query.lte('received_at', normalizeDate(filters.toDate, true))
-    }
+    const { data: result, error } = await supabase.rpc('search_orders_page', {
+      p_status: filters.status ?? null,
+      p_status_group: filters.statusGroup ?? null,
+      p_customer_id: filters.customerId ?? null,
+      p_from_ts: filters.fromDate ? normalizeDate(filters.fromDate) : null,
+      p_to_ts: filters.toDate ? normalizeDate(filters.toDate, true) : null,
+      p_search: term,
+      p_limit: isPaginated ? pageSize : null,
+      p_offset: isPaginated ? (page - 1) * pageSize : 0,
+    })
 
-    const term = filters.search?.trim()
-    if (term) {
-      // Karakter khusus PostgREST dibuang agar pola ilike tetap aman.
-      const safeTerm = term.replace(/[%,()\\]/g, ' ').trim()
-      if (safeTerm) {
-        const pattern = `%${safeTerm}%`
-        const [codeResult, nameResult, phoneResult] = await Promise.all([
-          supabase.from('orders').select('id').ilike('order_code', pattern),
-          supabase.from('profiles').select('id').ilike('full_name', pattern),
-          supabase.from('profiles').select('id').ilike('phone', pattern),
-        ])
+    throwRpcError(error, 'Gagal memuat pesanan')
 
-        throwIfError(codeResult.error, 'Gagal mencari pesanan')
-        throwIfError(nameResult.error, 'Gagal mencari pelanggan')
-        throwIfError(phoneResult.error, 'Gagal mencari pelanggan')
+    const items = (result?.items ?? []).map(normalizePagedOrder)
+    const total = toNumber(result?.total, items.length)
 
-        const codeIds = [...new Set((codeResult.data ?? []).map((row) => row.id))]
-        const customerIds = [
-          ...new Set([
-            ...(nameResult.data ?? []).map((row) => row.id),
-            ...(phoneResult.data ?? []).map((row) => row.id),
-          ]),
-        ]
+    return isPaginated ? { items, total, page, pageSize } : items
+  },
+)
 
-        const conditions = []
-        if (codeIds.length) conditions.push(`id.in.(${codeIds.join(',')})`)
-        if (customerIds.length) {
-          conditions.push(`customer_id.in.(${customerIds.join(',')})`)
-        }
-        if (conditions.length === 0) return []
+/** Ringkasan beranda karyawan tanpa mengirim seluruh daftar pesanan ke browser. */
+export const getStaffHomeSummary = createServerFn({ method: 'GET' }).handler(
+  async () => {
+    const { supabase } = await requireRole('employee')
 
-        query = query.or(conditions.join(','))
-      }
-    }
+    const [totalResult, inProgressResult, completedResult, recentResult] =
+      await Promise.all([
+        supabase.from('orders').select('id', { count: 'exact', head: true }),
+        supabase
+          .from('orders')
+          .select('id', { count: 'exact', head: true })
+          .neq('status', 'completed'),
+        supabase
+          .from('orders')
+          .select('id', { count: 'exact', head: true })
+          .eq('status', 'completed'),
+        supabase
+          .from('orders')
+          .select(orderColumns)
+          .order('received_at', { ascending: false })
+          .order('id', { ascending: true })
+          .range(0, 4),
+      ])
 
-    const [ordersResult, paymentsResult] = await Promise.all([
-      query,
-      supabase.from('payments').select('order_id, amount'),
+    throwIfError(totalResult.error, 'Gagal memuat ringkasan pesanan')
+    throwIfError(inProgressResult.error, 'Gagal memuat ringkasan pesanan')
+    throwIfError(completedResult.error, 'Gagal memuat ringkasan pesanan')
+    throwIfError(recentResult.error, 'Gagal memuat pesanan terbaru')
+
+    const recentOrders = recentResult.data ?? []
+    const [payments, profilesById] = await Promise.all([
+      recentOrders.length
+        ? fetchAllRows(
+            () =>
+              supabase
+                .from('payments')
+                .select('order_id, amount')
+                .in('order_id', recentOrders.map((order) => order.id)),
+            'Gagal memuat pembayaran',
+          )
+        : Promise.resolve([]),
+      loadProfiles(supabase, recentOrders),
     ])
-    throwIfError(ordersResult.error, 'Gagal memuat pesanan')
-    throwIfError(paymentsResult.error, 'Gagal memuat pembayaran')
-
-    const orders = ordersResult.data ?? []
     const paidByOrder = new Map()
-    for (const payment of paymentsResult.data ?? []) {
+
+    for (const payment of payments) {
       paidByOrder.set(
         payment.order_id,
         roundMoney((paidByOrder.get(payment.order_id) ?? 0) + toNumber(payment.amount)),
       )
     }
 
-    const profilesById = await loadProfiles(supabase, orders)
-    return orders.map((order) => {
-      const paidAmount = roundMoney(paidByOrder.get(order.id) ?? 0)
-      const totalAmount = toNumber(order.total_amount)
-      return {
-        ...normalizeOrder(order, profilesById),
+    return {
+      counts: {
+        total: totalResult.count ?? 0,
+        inProgress: inProgressResult.count ?? 0,
+        completed: completedResult.count ?? 0,
+      },
+      recent: recentOrders.map((order) => {
+        const normalized = normalizeOrder(order, profilesById)
+        const paidAmount = roundMoney(paidByOrder.get(order.id) ?? 0)
+        const totalAmount = toNumber(order.total_amount)
+        return {
+          ...normalized,
+          paidAmount,
+          paymentStatus:
+            paidAmount <= 0 ? 'unpaid' : paidAmount >= totalAmount ? 'paid' : 'partial',
+        }
+      }),
+    }
+  },
+)
+
+/** Order aktif atau terakhir milik pelanggan untuk beranda. */
+export const getCustomerHomeSummary = createServerFn({ method: 'GET' }).handler(
+  async () => {
+    const { supabase } = await requireRole('customer')
+    const orderQuery = () =>
+      supabase
+        .from('orders')
+        .select(orderColumns)
+        .order('received_at', { ascending: false })
+        .order('id', { ascending: true })
+
+    const [activeResult, recentResult] = await Promise.all([
+      orderQuery().neq('status', 'completed').range(0, 0),
+      orderQuery().range(0, 0),
+    ])
+
+    throwIfError(activeResult.error, 'Gagal memuat pesanan aktif')
+    throwIfError(recentResult.error, 'Gagal memuat pesanan terakhir')
+
+    const order = activeResult.data?.[0] ?? recentResult.data?.[0] ?? null
+    if (!order) return { order: null }
+
+    const { data: payments, error: paymentsError } = await supabase
+      .from('payments')
+      .select('order_id, amount')
+      .eq('order_id', order.id)
+    throwIfError(paymentsError, 'Gagal memuat pembayaran')
+
+    const paidAmount = roundMoney(
+      (payments ?? []).reduce((total, payment) => total + toNumber(payment.amount), 0),
+    )
+    const totalAmount = toNumber(order.total_amount)
+
+    return {
+      order: {
+        ...normalizeOrder(order),
         paidAmount,
         paymentStatus:
           paidAmount <= 0 ? 'unpaid' : paidAmount >= totalAmount ? 'paid' : 'partial',
-      }
-    })
+      },
+    }
   },
 )
 
@@ -174,9 +264,8 @@ async function loadOrderDetail(supabase, orderId) {
   throwIfError(error, 'Gagal memuat pesanan')
   if (!order) throw new ApiError('Pesanan tidak ditemukan', 404)
 
-  const profilesById = await loadProfiles(supabase, [order])
-
-  const [itemsResult, historyResult, paymentsResult] = await Promise.all([
+  const [profilesById, itemsResult, historyResult, paymentsResult] = await Promise.all([
+    loadProfiles(supabase, [order]),
     supabase
       .from('order_items')
       .select(
@@ -259,14 +348,16 @@ export const listCustomers = createServerFn({ method: 'GET' }).handler(
   async () => {
     const { supabase } = await requireRole('employee')
 
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('id, full_name, phone, created_at')
-      .eq('role', 'customer')
-      .order('full_name', { ascending: true })
-
-    throwIfError(error, 'Gagal memuat pelanggan')
-    return data ?? []
+    return fetchAllRows(
+      () =>
+        supabase
+          .from('profiles')
+          .select('id, full_name, phone, created_at')
+          .eq('role', 'customer')
+          .order('full_name', { ascending: true })
+          .order('id', { ascending: true }),
+      'Gagal memuat pelanggan',
+    )
   },
 )
 

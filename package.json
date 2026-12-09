@@ -7,10 +7,10 @@
     "node": "22"
   },
   "scripts": {
-    "dev": "tsr generate && vite dev",
-    "build": "tsr generate && vite build",
+    "dev": "node scripts/generate-routes.mjs && vite dev",
+    "build": "node scripts/generate-routes.mjs && vite build",
     "start": "node .output/server/index.mjs",
-    "generate-routes": "tsr generate",
+    "generate-routes": "node scripts/generate-routes.mjs",
     "lint": "eslint .",
     "check": "npm run lint && npm run build",
     "preview": "vite preview",
@@ -22,14 +22,13 @@
     "db:import": "node scripts/import-data.mjs"
   },
   "dependencies": {
-    "@hookform/resolvers": "^7.0.7",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-router": "^1.170.46",
+    "@tanstack/react-router-ssr-query": "^1.167.3",
     "@tanstack/react-start": "^1.170.0",
-    "@tanstack/react-table": "^9.3.1",
     "date-fns": "^4.4.0",
     "dotenv": "^18.0.10",
     "drizzle-orm": "^0.45.4",
@@ -38,7 +37,6 @@
     "postgres": "^4.1.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-hook-form": "^7.92.0",
     "recharts": "^3.11.0",
     "tailwindcss": "^4.3.5",
     "zod": "^4.6.7"

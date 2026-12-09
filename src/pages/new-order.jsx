@@ -1,11 +1,12 @@
 import { useState } from 'react'
 
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft, ArrowRight, CheckCircle2, Plus, Save, Trash2, UserPlus } from 'lucide-react'
 
 import { createOrder, listCustomers, listServices } from '@/lib/api'
-import { formatRupiah } from '@/lib/money'
+import { formatDateTime, fromDateTimeLocalValue } from '@/lib/format'
+import { formatRupiah, roundMoney } from '@/lib/money'
 import { useToast } from '@/lib/toast-context'
 import { errorMessage } from '@/lib/error-message'
 import {
@@ -28,6 +29,7 @@ const STEPS = ['Pelanggan', 'Layanan', 'Konfirmasi']
 
 export function NewOrder() {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const toast = useToast()
   const [step, setStep] = useState(0)
   const [customerId, setCustomerId] = useState('')
@@ -36,9 +38,17 @@ export function NewOrder() {
   const [quantity, setQuantity] = useState('')
   const [estimatedCompletedAt, setEstimatedCompletedAt] = useState('')
   const [notes, setNotes] = useState('')
+  const [stepError, setStepError] = useState('')
 
-  const customersQuery = useQuery({ queryKey: ['customers'], queryFn: () => listCustomers() })
-  const servicesQuery = useQuery({ queryKey: ['services'], queryFn: () => listServices() })
+  const customersQuery = useQuery({
+    queryKey: ['customers'],
+    queryFn: () => listCustomers(),
+    enabled: step === 0 || step === 2,
+  })
+  const servicesQuery = useQuery({
+    queryKey: ['services'],
+    queryFn: () => listServices(),
+  })
 
   const customers = customersQuery.data ?? []
   const services = servicesQuery.data ?? []
@@ -46,6 +56,8 @@ export function NewOrder() {
   const mutation = useMutation({
     mutationFn: (payload) => createOrder({ data: payload }),
     onSuccess: (order) => {
+      queryClient.invalidateQueries({ queryKey: ['orders'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       toast.success('Pesanan berhasil dibuat')
       navigate({ to: '/app/orders/$orderId', params: { orderId: order.id } })
     },
@@ -56,37 +68,56 @@ export function NewOrder() {
     const service = services.find((item) => item.id === serviceId)
     const amount = Number(quantity)
     if (!service || !Number.isFinite(amount) || amount <= 0) {
-      toast.error('Pilih layanan dan masukkan jumlah yang benar')
+      setStepError('Pilih layanan dan masukkan jumlah yang lebih besar dari nol.')
       return
     }
-    setItems((current) => [
-      ...current,
-      {
-        serviceId: service.id,
-        serviceName: service.name,
-        unit: service.unit,
-        unitPrice: service.price,
-        quantity: amount,
-      },
-    ])
+    if (amount > 100000) {
+      setStepError('Jumlah layanan maksimal 100.000.')
+      return
+    }
+    setItems((current) => {
+      const existingIndex = current.findIndex((item) => item.serviceId === service.id)
+      if (existingIndex === -1) {
+        return [
+          ...current,
+          {
+            serviceId: service.id,
+            serviceName: service.name,
+            unit: service.unit,
+            unitPrice: service.price,
+            quantity: roundMoney(amount),
+          },
+        ]
+      }
+      return current.map((item, index) =>
+        index === existingIndex
+          ? { ...item, quantity: roundMoney(item.quantity + amount) }
+          : item,
+      )
+    })
     setServiceId('')
     setQuantity('')
+    setStepError('')
   }
 
-  const total = items.reduce(
-    (sum, item) => sum + item.quantity * item.unitPrice,
-    0,
+  const total = roundMoney(
+    items.reduce((sum, item) => sum + roundMoney(item.quantity * item.unitPrice), 0),
   )
 
   const next = () => {
     if (step === 0 && !customerId) {
-      toast.error('Pilih pelanggan terlebih dahulu')
+      setStepError('Pilih pelanggan sebelum melanjutkan.')
+      return
+    }
+    if (step === 1 && (serviceId || quantity)) {
+      setStepError('Klik "Tambah" untuk memasukkan layanan yang dipilih, atau kosongkan pilihan.')
       return
     }
     if (step === 1 && items.length === 0) {
-      toast.error('Tambahkan minimal satu layanan')
+      setStepError('Tambahkan minimal satu layanan sebelum melanjutkan.')
       return
     }
+    setStepError('')
     setStep((current) => Math.min(current + 1, 2))
   }
 
@@ -94,9 +125,7 @@ export function NewOrder() {
     mutation.mutate({
       customerId,
       items: items.map((item) => ({ serviceId: item.serviceId, quantity: item.quantity })),
-      estimatedCompletedAt: estimatedCompletedAt
-        ? new Date(estimatedCompletedAt).toISOString()
-        : null,
+      estimatedCompletedAt: fromDateTimeLocalValue(estimatedCompletedAt),
       notes: notes || null,
     })
   }
@@ -131,6 +160,7 @@ export function NewOrder() {
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           {step === 0 ? (
+            <div key="customer" className="order-step-panel">
             <Card className="p-5">
               <SectionTitle>Pilih pelanggan</SectionTitle>
               {customersQuery.isLoading ? (
@@ -149,11 +179,14 @@ export function NewOrder() {
                   }
                 />
               ) : (
-                <Field label="Pelanggan" htmlFor="order-customer" required>
+                <Field label="Pelanggan" htmlFor="order-customer" required error={step === 0 ? stepError : undefined}>
                   <Select
                     id="order-customer"
                     value={customerId}
-                    onChange={(event) => setCustomerId(event.target.value)}
+                    onChange={(event) => {
+                      setCustomerId(event.target.value)
+                      setStepError('')
+                    }}
                     placeholder="Pilih pelanggan"
                     options={customers.map((customer) => ({
                       value: customer.id,
@@ -165,16 +198,18 @@ export function NewOrder() {
               <div className="mt-5 border-t border-line pt-4">
                 <Link
                   to="/app/customers/new"
-                  className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-brand hover:bg-brand/10"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-brand hover:bg-brand-container hover:text-brand-on-container"
                 >
                   <UserPlus aria-hidden="true" className="size-5" />
                   Pelanggan belum punya akun? Buat di sini
                 </Link>
               </div>
             </Card>
+            </div>
           ) : null}
 
           {step === 1 ? (
+            <div key="services" className="order-step-panel">
             <Card className="p-5">
               <SectionTitle>Tambah layanan</SectionTitle>
               {servicesQuery.isLoading ? (
@@ -184,28 +219,41 @@ export function NewOrder() {
               ) : services.length === 0 ? (
                 <EmptyState title="Belum ada layanan" description="Hubungi owner untuk menambah layanan." />
               ) : (
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <Select
-                    aria-label="Layanan"
-                    value={serviceId}
-                    onChange={(event) => setServiceId(event.target.value)}
-                    placeholder="Pilih layanan"
-                    options={services.map((service) => ({
-                      value: service.id,
-                      label: `${service.name} · ${formatRupiah(service.price)}/${service.unit}`,
-                    }))}
-                    className="flex-1"
-                  />
-                  <Input
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    value={quantity}
-                    onChange={(event) => setQuantity(event.target.value)}
-                    placeholder="Jumlah"
-                    aria-label="Jumlah"
-                    className="sm:w-28"
-                  />
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                  <div className="flex-1">
+                    <Field label="Layanan" htmlFor="order-service">
+                      <Select
+                        id="order-service"
+                        value={serviceId}
+                        onChange={(event) => {
+                          setServiceId(event.target.value)
+                          setStepError('')
+                        }}
+                        placeholder="Pilih layanan"
+                        options={services.map((service) => ({
+                          value: service.id,
+                          label: `${service.name} · ${formatRupiah(service.price)}/${service.unit}`,
+                        }))}
+                      />
+                    </Field>
+                  </div>
+                  <div className="sm:w-28">
+                    <Field label="Jumlah" htmlFor="order-quantity">
+                      <Input
+                        id="order-quantity"
+                        type="number"
+                        min="0.01"
+                        max="100000"
+                        step="0.01"
+                        value={quantity}
+                        onChange={(event) => {
+                          setQuantity(event.target.value)
+                          setStepError('')
+                        }}
+                        placeholder="0"
+                      />
+                    </Field>
+                  </div>
                   <Button variant="secondary" icon={Plus} onClick={addItem}>
                     Tambah
                   </Button>
@@ -228,7 +276,7 @@ export function NewOrder() {
                           </p>
                         </div>
                         <div className="flex items-center gap-2">
-                          <p className="font-bold text-ink">{formatRupiah(item.quantity * item.unitPrice)}</p>
+                          <p className="font-bold text-ink">{formatRupiah(roundMoney(item.quantity * item.unitPrice))}</p>
                           <Button
                             variant="ghost"
                             icon={Trash2}
@@ -240,6 +288,7 @@ export function NewOrder() {
                     ))}
                   </ul>
                 )}
+                {stepError ? <p role="alert" className="mt-2 text-sm font-medium text-danger">{stepError}</p> : null}
               </div>
 
               <div className="mt-5 space-y-4 border-t border-line pt-5">
@@ -255,6 +304,7 @@ export function NewOrder() {
                   <Textarea
                     id="new-notes"
                     rows={3}
+                    maxLength={1000}
                     value={notes}
                     onChange={(event) => setNotes(event.target.value)}
                     placeholder="Misal: jangan gunakan pelembut"
@@ -262,9 +312,11 @@ export function NewOrder() {
                 </Field>
               </div>
             </Card>
+            </div>
           ) : null}
 
           {step === 2 ? (
+            <div key="confirmation" className="order-step-panel">
             <Card className="p-5">
               <SectionTitle>Periksa pesanan</SectionTitle>
               <dl>
@@ -273,7 +325,14 @@ export function NewOrder() {
                   value={customers.find((customer) => customer.id === customerId)?.full_name ?? 'Belum dipilih'}
                 />
                 <KeyValue label="Jumlah layanan" value={items.length} />
-                <KeyValue label="Estimasi selesai" value={estimatedCompletedAt || 'Tidak diisi'} />
+                <KeyValue
+                  label="Estimasi selesai"
+                  value={
+                    estimatedCompletedAt
+                      ? formatDateTime(fromDateTimeLocalValue(estimatedCompletedAt))
+                      : 'Tidak diisi'
+                  }
+                />
               </dl>
               <div className="mt-4 border-t border-line pt-4">
                 <ul className="divide-y divide-line">
@@ -283,7 +342,7 @@ export function NewOrder() {
                         {item.quantity} {item.unit} · {item.serviceName}
                       </span>
                       <span className="font-semibold text-ink">
-                        {formatRupiah(item.quantity * item.unitPrice)}
+                        {formatRupiah(roundMoney(item.quantity * item.unitPrice))}
                       </span>
                     </li>
                   ))}
@@ -293,23 +352,28 @@ export function NewOrder() {
                 <p className="mt-4 rounded-lg bg-canvas p-3 text-sm text-muted">Catatan: {notes}</p>
               ) : null}
             </Card>
+            </div>
           ) : null}
 
           <div className="flex items-center justify-between gap-3">
             <Button
               variant="secondary"
               icon={ArrowLeft}
+              className="flex-1 sm:flex-none"
               disabled={step === 0}
-              onClick={() => setStep((current) => Math.max(current - 1, 0))}
+              onClick={() => {
+                setStepError('')
+                setStep((current) => Math.max(current - 1, 0))
+              }}
             >
               Kembali
             </Button>
             {step < 2 ? (
-              <Button icon={ArrowRight} onClick={next}>
+              <Button icon={ArrowRight} className="flex-1 sm:flex-none" onClick={next}>
                 Lanjut
               </Button>
             ) : (
-              <Button icon={Save} loading={mutation.isPending} onClick={submit}>
+              <Button icon={Save} className="flex-1 sm:flex-none" loading={mutation.isPending} onClick={submit}>
                 Simpan pesanan
               </Button>
             )}
@@ -323,7 +387,7 @@ export function NewOrder() {
             <KeyValue label="Layanan" value={items.length} />
             <KeyValue label="Total" value={formatRupiah(total)} strong />
           </dl>
-          <p className="mt-4 flex items-start gap-2 rounded-lg bg-brand/10 p-3 text-sm text-brand">
+          <p className="mt-4 flex items-start gap-2 rounded-lg bg-brand-container p-3 text-sm text-brand-on-container">
             <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
             Harga diambil dari data layanan saat pesanan disimpan.
           </p>

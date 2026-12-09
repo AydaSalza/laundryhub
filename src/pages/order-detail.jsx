@@ -19,8 +19,8 @@ import {
   PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
 } from '@/lib/constants'
-import { formatDateTime, toDateInputValue } from '@/lib/format'
-import { formatRupiah } from '@/lib/money'
+import { formatDateTime, fromDateTimeLocalValue, toDateTimeLocalValue } from '@/lib/format'
+import { formatRupiah, roundMoney } from '@/lib/money'
 import { useToast } from '@/lib/toast-context'
 import { errorMessage } from '@/lib/error-message'
 import {
@@ -75,7 +75,12 @@ export function OrderDetail({ orderId }) {
   })
 
   if (orderQuery.isLoading) {
-    return <LoadingState label="Memuat detail pesanan…" cards={2} />
+    return (
+      <>
+        <PageHeader title="Detail pesanan" showBack onBack={() => navigate({ to: '/app/orders' })} />
+        <LoadingState label="Memuat detail pesanan…" cards={2} />
+      </>
+    )
   }
 
   if (orderQuery.isError) {
@@ -99,8 +104,8 @@ export function OrderDetail({ orderId }) {
         onBack={() => navigate({ to: '/app/orders' })}
         action={
           <div className="flex flex-wrap gap-2">
-            <StatusBadge status={order.status} />
-            <PaymentBadge status={order.paymentSummary.status} />
+            <StatusBadge status={order.status} size="compact" />
+            <PaymentBadge status={order.paymentSummary.status} size="compact" />
           </div>
         }
       />
@@ -240,7 +245,7 @@ function StaffDetailTab({ order, refresh }) {
 
   const [form, setForm] = useState(() => ({
     customerId: order.customerId,
-    estimatedCompletedAt: toDateInputValue(order.estimatedCompletedAt),
+    estimatedCompletedAt: toDateTimeLocalValue(order.estimatedCompletedAt),
     notes: order.notes ?? '',
     items: order.items.map((item) => ({
       serviceId: item.serviceId,
@@ -264,6 +269,22 @@ function StaffDetailTab({ order, refresh }) {
   })
 
   const locked = order.status === 'completed'
+  const paymentsLocked = order.paymentSummary.paidAmount > 0
+
+  const customerOptions = (() => {
+    const base = (customers ?? []).map((customer) => ({
+      value: customer.id,
+      label: `${customer.full_name}${customer.phone ? ` · ${customer.phone}` : ''}`,
+    }))
+    if (form.customerId && !base.some((option) => option.value === form.customerId)) {
+      base.unshift({
+        value: form.customerId,
+        label: order.customerName ?? 'Pelanggan',
+      })
+    }
+    return base
+  })()
+
   const addItem = () => {
     const service = services?.find((item) => item.id === newServiceId)
     const quantity = Number(newQuantity)
@@ -271,19 +292,36 @@ function StaffDetailTab({ order, refresh }) {
       toast.error('Pilih layanan dan masukkan jumlah yang benar')
       return
     }
-    setForm((current) => ({
-      ...current,
-      items: [
-        ...current.items,
-        {
-          serviceId: service.id,
-          serviceName: service.name,
-          unit: service.unit,
-          quantity,
-          unitPrice: service.price,
-        },
-      ],
-    }))
+    if (quantity > 100000) {
+      toast.error('Jumlah layanan maksimal 100.000')
+      return
+    }
+    setForm((current) => {
+      const existingIndex = current.items.findIndex((item) => item.serviceId === service.id)
+      if (existingIndex === -1) {
+        return {
+          ...current,
+          items: [
+            ...current.items,
+            {
+              serviceId: service.id,
+              serviceName: service.name,
+              unit: service.unit,
+              quantity: roundMoney(quantity),
+              unitPrice: service.price,
+            },
+          ],
+        }
+      }
+      return {
+        ...current,
+        items: current.items.map((item, index) =>
+          index === existingIndex
+            ? { ...item, quantity: roundMoney(item.quantity + quantity) }
+            : item,
+        ),
+      }
+    })
     setNewServiceId('')
     setNewQuantity('')
   }
@@ -304,9 +342,11 @@ function StaffDetailTab({ order, refresh }) {
     }))
   }
 
-  const total = form.items.reduce(
-    (sum, item) => sum + Number(item.quantity || 0) * Number(item.unitPrice || 0),
-    0,
+  const total = roundMoney(
+    form.items.reduce(
+      (sum, item) => sum + roundMoney(Number(item.quantity || 0) * Number(item.unitPrice || 0)),
+      0,
+    ),
   )
 
   const save = () => {
@@ -314,21 +354,30 @@ function StaffDetailTab({ order, refresh }) {
       toast.error('Pesanan harus memiliki minimal satu layanan')
       return
     }
-    if (form.items.some((item) => !Number.isFinite(item.quantity) || item.quantity <= 0)) {
-      toast.error('Jumlah setiap layanan harus lebih dari nol')
+    if (form.items.some((item) => !Number.isFinite(item.quantity) || item.quantity <= 0 || item.quantity > 100000)) {
+      toast.error('Jumlah setiap layanan harus antara 0,01 dan 100.000')
       return
     }
+    const originalItems = order.items.map((item) => ({
+      serviceId: item.serviceId,
+      quantity: item.quantity,
+    }))
+    const currentItems = form.items.map((item) => ({
+      serviceId: item.serviceId,
+      quantity: item.quantity,
+    }))
+    const itemsChanged = JSON.stringify(originalItems) !== JSON.stringify(currentItems)
+
     updateMutation.mutate({
       orderId: order.id,
       customerId: form.customerId,
-      estimatedCompletedAt: form.estimatedCompletedAt
-        ? new Date(form.estimatedCompletedAt).toISOString()
-        : null,
+      estimatedCompletedAt: fromDateTimeLocalValue(form.estimatedCompletedAt),
       notes: form.notes,
-      items: form.items.map((item) => ({
-        serviceId: item.serviceId,
-        quantity: item.quantity,
-      })),
+      ...(itemsChanged
+        ? {
+            items: currentItems,
+          }
+        : {}),
     })
   }
 
@@ -337,8 +386,13 @@ function StaffDetailTab({ order, refresh }) {
       <Card className="p-5 lg:col-span-2">
         <SectionTitle>Informasi pesanan</SectionTitle>
         {locked ? (
-          <p className="mb-4 rounded-lg bg-success/10 p-3 text-sm font-semibold text-success">
+          <p className="mb-4 rounded-lg bg-success-container p-3 text-sm font-semibold text-success-on-container">
             Pesanan sudah selesai. Detail tidak dapat diubah.
+          </p>
+        ) : null}
+        {paymentsLocked && !locked ? (
+          <p className="mb-4 rounded-lg bg-warning-container p-3 text-sm font-semibold text-warning-on-container">
+            Pembayaran sudah tercatat. Layanan dan total pesanan tidak dapat diubah agar nominal pembayaran tetap konsisten.
           </p>
         ) : null}
         <div className="space-y-4">
@@ -350,10 +404,7 @@ function StaffDetailTab({ order, refresh }) {
               onChange={(event) =>
                 setForm((current) => ({ ...current, customerId: event.target.value }))
               }
-              options={(customers ?? []).map((customer) => ({
-                value: customer.id,
-                label: `${customer.full_name}${customer.phone ? ` · ${customer.phone}` : ''}`,
-              }))}
+              options={customerOptions}
             />
           </Field>
           <Field label="Estimasi selesai" htmlFor="edit-estimate" hint="Opsional">
@@ -373,6 +424,7 @@ function StaffDetailTab({ order, refresh }) {
           <Field label="Catatan" htmlFor="edit-notes" hint="Opsional">
             <Textarea
               id="edit-notes"
+              maxLength={1000}
               value={form.notes}
               disabled={locked}
               onChange={(event) =>
@@ -394,20 +446,24 @@ function StaffDetailTab({ order, refresh }) {
                     {formatRupiah(item.unitPrice)} / {item.unit}
                   </p>
                 </div>
-                <Input
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  value={item.quantity}
-                  disabled={locked}
-                  aria-label={`Jumlah ${item.serviceName}`}
-                  onChange={(event) => changeQuantity(index, event.target.value)}
-                  className="sm:w-28"
-                />
+                <div className="sm:w-28">
+                  <Field label="Jumlah" htmlFor={`order-item-quantity-${item.serviceId}-${index}`}>
+                    <Input
+                      id={`order-item-quantity-${item.serviceId}-${index}`}
+                      type="number"
+                      min="0.01"
+                      max="100000"
+                      step="0.01"
+                      value={item.quantity}
+                      disabled={locked || paymentsLocked}
+                      onChange={(event) => changeQuantity(index, event.target.value)}
+                    />
+                  </Field>
+                </div>
                 <p className="w-28 text-right font-bold text-ink">
-                  {formatRupiah(item.quantity * item.unitPrice)}
+                  {formatRupiah(roundMoney(item.quantity * item.unitPrice))}
                 </p>
-                {!locked ? (
+              {!locked && !paymentsLocked ? (
                   <Button
                     variant="ghost"
                     icon={Trash2}
@@ -419,29 +475,36 @@ function StaffDetailTab({ order, refresh }) {
             ))}
           </div>
 
-          {!locked ? (
-            <div className="mt-4 flex flex-col gap-2 rounded-lg border border-line bg-canvas p-3 sm:flex-row">
-              <Select
-                aria-label="Tambah layanan"
-                value={newServiceId}
-                onChange={(event) => setNewServiceId(event.target.value)}
-                placeholder="Pilih layanan"
-                options={(services ?? []).map((service) => ({
-                  value: service.id,
-                  label: `${service.name} · ${formatRupiah(service.price)}/${service.unit}`,
-                }))}
-                className="flex-1"
-              />
-              <Input
-                type="number"
-                min="0.01"
-                step="0.01"
-                value={newQuantity}
-                onChange={(event) => setNewQuantity(event.target.value)}
-                placeholder="Jumlah"
-                aria-label="Jumlah layanan baru"
-                className="sm:w-28"
-              />
+          {!locked && !paymentsLocked ? (
+            <div className="mt-4 flex flex-col gap-2 rounded-lg border border-line bg-canvas p-3 sm:flex-row sm:items-end">
+              <div className="flex-1">
+                <Field label="Layanan baru" htmlFor="new-order-service">
+                  <Select
+                    id="new-order-service"
+                    value={newServiceId}
+                    onChange={(event) => setNewServiceId(event.target.value)}
+                    placeholder="Pilih layanan"
+                    options={(services ?? []).map((service) => ({
+                      value: service.id,
+                      label: `${service.name} · ${formatRupiah(service.price)}/${service.unit}`,
+                    }))}
+                  />
+                </Field>
+              </div>
+              <div className="sm:w-28">
+                <Field label="Jumlah" htmlFor="new-order-quantity">
+                  <Input
+                    id="new-order-quantity"
+                    type="number"
+                    min="0.01"
+                    max="100000"
+                    step="0.01"
+                    value={newQuantity}
+                    onChange={(event) => setNewQuantity(event.target.value)}
+                    placeholder="0"
+                  />
+                </Field>
+              </div>
               <Button variant="secondary" icon={Plus} onClick={addItem}>
                 Tambah
               </Button>
@@ -491,6 +554,7 @@ function PaymentTab({ order, refresh, isStaff }) {
   const toast = useToast()
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState({ amount: '', paymentMethod: 'cash', referenceNo: '', notes: '' })
+  const [amountError, setAmountError] = useState('')
   const queryClient = useQueryClient()
 
   const paymentMutation = useMutation({
@@ -500,6 +564,7 @@ function PaymentTab({ order, refresh, isStaff }) {
       queryClient.invalidateQueries({ queryKey: ['payments'] })
       setOpen(false)
       setForm({ amount: '', paymentMethod: 'cash', referenceNo: '', notes: '' })
+      setAmountError('')
       toast.success('Pembayaran tercatat')
     },
     onError: (error) => toast.error(errorMessage(error)),
@@ -508,11 +573,17 @@ function PaymentTab({ order, refresh, isStaff }) {
   const summary = order.paymentSummary
 
   const submit = () => {
+    if (paymentMutation.isPending) return
     const amount = Number(form.amount)
     if (!Number.isFinite(amount) || amount <= 0) {
-      toast.error('Masukkan nominal pembayaran yang benar')
+      setAmountError('Masukkan nominal pembayaran lebih besar dari nol.')
       return
     }
+    if (amount > summary.remaining + 0.000001) {
+      setAmountError('Nominal pembayaran tidak boleh melebihi sisa tagihan.')
+      return
+    }
+    setAmountError('')
     paymentMutation.mutate({
       orderId: order.id,
       amount,
@@ -533,15 +604,15 @@ function PaymentTab({ order, refresh, isStaff }) {
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-lg bg-canvas p-3">
           <p className="text-sm text-muted">Total tagihan</p>
-          <p className="mt-1 text-lg font-bold text-ink">{formatRupiah(summary.totalAmount)}</p>
+          <p className="mt-1 text-lg font-bold text-ink">{formatRupiah(summary.totalAmount, { precise: true })}</p>
         </div>
         <div className="rounded-lg bg-canvas p-3">
           <p className="text-sm text-muted">Sudah dibayar</p>
-          <p className="mt-1 text-lg font-bold text-success">{formatRupiah(summary.paidAmount)}</p>
+          <p className="mt-1 text-lg font-bold text-success-on-container">{formatRupiah(summary.paidAmount, { precise: true })}</p>
         </div>
         <div className="rounded-lg bg-canvas p-3">
           <p className="text-sm text-muted">Sisa tagihan</p>
-          <p className="mt-1 text-lg font-bold text-warning">{formatRupiah(summary.remaining)}</p>
+          <p className="mt-1 text-lg font-bold text-warning-on-container">{formatRupiah(summary.remaining, { precise: true })}</p>
         </div>
       </div>
 
@@ -554,13 +625,16 @@ function PaymentTab({ order, refresh, isStaff }) {
         ) : (
           <ul className="divide-y divide-line rounded-lg border border-line">
             {order.payments.map((payment) => (
-              <li key={payment.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
-                <div>
-                  <p className="font-bold text-ink">{formatRupiah(payment.amount)}</p>
+              <li key={payment.id} className="flex flex-wrap items-start justify-between gap-2 p-3">
+                <div className="min-w-0">
+                  <p className="font-bold text-ink">{formatRupiah(payment.amount, { precise: true })}</p>
                   <p className="text-sm text-muted">
                     <PaymentMethodLabel method={payment.paymentMethod} /> ·{' '}
                     {formatDateTime(payment.paymentDate)}
                   </p>
+                  {payment.notes ? (
+                    <p className="mt-1 text-sm text-ink">{payment.notes}</p>
+                  ) : null}
                 </div>
                 {payment.referenceNo ? (
                   <Badge tone="neutral">{payment.referenceNo}</Badge>
@@ -573,17 +647,25 @@ function PaymentTab({ order, refresh, isStaff }) {
 
       {isStaff && summary.remaining > 0 ? (
         <>
-          <Button className="mt-5" icon={CreditCard} onClick={() => setOpen(true)}>
+          <Button className="mt-5" icon={CreditCard} onClick={() => { setAmountError(''); setOpen(true) }}>
             Catat pembayaran
           </Button>
 
           <Modal
             open={open}
-            onClose={() => setOpen(false)}
+            onClose={() => {
+              if (paymentMutation.isPending) return
+              setOpen(false)
+              setAmountError('')
+            }}
             title="Catat pembayaran"
             footer={
               <>
-                <Button variant="secondary" onClick={() => setOpen(false)}>
+                <Button
+                  variant="secondary"
+                  disabled={paymentMutation.isPending}
+                  onClick={() => { setOpen(false); setAmountError('') }}
+                >
                   Batal
                 </Button>
                 <Button
@@ -597,10 +679,10 @@ function PaymentTab({ order, refresh, isStaff }) {
             }
           >
             <div className="space-y-4">
-              <p className="rounded-lg bg-warning/10 p-3 text-sm font-semibold text-warning">
-                Sisa tagihan: {formatRupiah(summary.remaining)}
+              <p className="rounded-lg bg-warning-container p-3 text-sm font-semibold text-warning-on-container">
+                Sisa tagihan: {formatRupiah(summary.remaining, { precise: true })}
               </p>
-              <Field label="Nominal" htmlFor="payment-amount" required>
+              <Field label="Nominal" htmlFor="payment-amount" required error={amountError}>
                 <Input
                   id="payment-amount"
                   type="number"
@@ -608,9 +690,10 @@ function PaymentTab({ order, refresh, isStaff }) {
                   step="0.01"
                   max={summary.remaining}
                   value={form.amount}
-                  onChange={(event) =>
+                  onChange={(event) => {
                     setForm((current) => ({ ...current, amount: event.target.value }))
-                  }
+                    setAmountError('')
+                  }}
                   placeholder="0"
                 />
               </Field>
@@ -630,6 +713,7 @@ function PaymentTab({ order, refresh, isStaff }) {
               <Field label="Nomor referensi" htmlFor="payment-reference" hint="Opsional">
                 <Input
                   id="payment-reference"
+                  maxLength={100}
                   value={form.referenceNo}
                   onChange={(event) =>
                     setForm((current) => ({ ...current, referenceNo: event.target.value }))
@@ -641,6 +725,7 @@ function PaymentTab({ order, refresh, isStaff }) {
                 <Textarea
                   id="payment-notes"
                   rows={2}
+                  maxLength={1000}
                   value={form.notes}
                   onChange={(event) =>
                     setForm((current) => ({ ...current, notes: event.target.value }))
@@ -651,7 +736,7 @@ function PaymentTab({ order, refresh, isStaff }) {
           </Modal>
         </>
       ) : isStaff ? (
-        <p className="mt-5 flex items-center gap-2 text-sm font-semibold text-success">
+        <p className="mt-5 flex items-center gap-2 text-sm font-semibold text-success-on-container">
           <CheckCircle2 aria-hidden="true" className="size-5" />
           Tagihan sudah lunas.
         </p>

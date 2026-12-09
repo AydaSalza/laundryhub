@@ -19,10 +19,21 @@ export function ProfilePage() {
     fullName: profile?.full_name ?? '',
     phone: profile?.phone ?? '',
   })
+  const [nameError, setNameError] = useState('')
+  const [dirty, setDirty] = useState(false)
+
+  // Profil bisa baru tersedia setelah mount (SSR/hidrasi) atau berubah karena
+  // refresh. Sinkronkan form hanya selama pengguna belum mengubah isinya.
+  const profileName = profile?.full_name ?? ''
+  const profilePhone = profile?.phone ?? ''
+  if (!dirty && (form.fullName !== profileName || form.phone !== profilePhone)) {
+    setForm({ fullName: profileName, phone: profilePhone })
+  }
 
   const mutation = useMutation({
     mutationFn: (payload) => updateMyProfile({ data: payload }),
     onSuccess: async () => {
+      setDirty(false)
       await refresh()
       toast.success('Profil diperbarui')
     },
@@ -32,9 +43,10 @@ export function ProfilePage() {
   const submit = (event) => {
     event.preventDefault()
     if (form.fullName.trim().length < 2) {
-      toast.error('Nama lengkap minimal 2 karakter')
+      setNameError('Nama lengkap minimal 2 karakter.')
       return
     }
+    setNameError('')
     mutation.mutate({
       fullName: form.fullName.trim(),
       phone: form.phone.trim() || null,
@@ -59,11 +71,15 @@ export function ProfilePage() {
           </div>
 
           <form onSubmit={submit} className="space-y-4" noValidate>
-            <Field label="Nama lengkap" htmlFor="profile-name" required>
+            <Field label="Nama lengkap" htmlFor="profile-name" required error={nameError}>
               <Input
                 id="profile-name"
                 value={form.fullName}
-                onChange={(event) => setForm((current) => ({ ...current, fullName: event.target.value }))}
+                onChange={(event) => {
+                  setForm((current) => ({ ...current, fullName: event.target.value }))
+                  setDirty(true)
+                  setNameError('')
+                }}
               />
             </Field>
             <Field label="Telepon" htmlFor="profile-phone" hint="Opsional">
@@ -71,11 +87,14 @@ export function ProfilePage() {
                 id="profile-phone"
                 type="tel"
                 value={form.phone}
-                onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))}
+                onChange={(event) => {
+                  setForm((current) => ({ ...current, phone: event.target.value }))
+                  setDirty(true)
+                }}
                 placeholder="08xxxxxxxxxx"
               />
             </Field>
-            <Button type="submit" icon={Save} loading={mutation.isPending}>
+            <Button type="submit" fullWidth icon={Save} loading={mutation.isPending}>
               Simpan perubahan
             </Button>
           </form>
@@ -89,7 +108,7 @@ export function ProfilePage() {
             <KeyValue label="Bergabung" value={formatDate(profile?.created_at)} />
             <KeyValue label="ID akun" value={<span className="font-mono text-xs">{profile?.id}</span>} />
           </dl>
-          <p className="mt-5 rounded-lg bg-brand/10 p-3 text-sm text-brand">
+          <p className="mt-5 rounded-lg bg-brand-container p-3 text-sm text-brand-on-container">
             Peran akun ditetapkan oleh administrator dan tidak dapat diubah sendiri.
           </p>
         </Card>
