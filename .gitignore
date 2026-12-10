@@ -39,3 +39,4 @@ data-science/**/__pycache__/
 data-science/**/*.pyc
 data-science/.env
 
+users.csv
