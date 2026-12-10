@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
+import { motion } from 'framer-motion'
 import { ClipboardList, PackageCheck, Plus, Truck } from 'lucide-react'
 
 import { getStaffHomeSummary } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
 import { formatDateTime } from '@/lib/format'
 import { formatRupiah } from '@/lib/money'
+import { cardVariant, rowVariant, stagger } from '@/lib/motion'
 import {
   ButtonLink,
   Card,
@@ -49,16 +51,23 @@ export function StaffHome() {
         />
       ) : (
         <>
-          <section className="mb-8 grid gap-4 sm:grid-cols-2 md:grid-cols-3">
-            <StatCard label="Total pesanan" value={counts.total} icon={ClipboardList} />
-            <StatCard
-              label="Sedang diproses"
-              value={counts.inProgress}
-              icon={Truck}
-              tone="warning"
-            />
-            <StatCard label="Selesai" value={counts.completed} icon={PackageCheck} tone="success" />
-          </section>
+          <motion.section
+            variants={stagger(0.07)}
+            initial="hidden"
+            animate="show"
+            className="mb-8 grid gap-4 sm:grid-cols-2 md:grid-cols-3"
+          >
+            <motion.div variants={cardVariant}><StatCard label="Total pesanan" value={counts.total} icon={ClipboardList} /></motion.div>
+            <motion.div variants={cardVariant}>
+              <StatCard
+                label="Sedang diproses"
+                value={counts.inProgress}
+                icon={Truck}
+                tone="warning"
+              />
+            </motion.div>
+            <motion.div variants={cardVariant}><StatCard label="Selesai" value={counts.completed} icon={PackageCheck} tone="success" /></motion.div>
+          </motion.section>
 
           <section>
             <SectionTitle
@@ -86,31 +95,42 @@ export function StaffHome() {
                 }
               />
             ) : (
-              <div className="space-y-3">
+              <motion.div
+                variants={stagger(0.05)}
+                initial="hidden"
+                animate="show"
+                className="space-y-3"
+              >
                 {orders.map((order) => (
-                  <Link
+                  <motion.div
                     key={order.id}
-                    to="/app/orders/$orderId"
-                    params={{ orderId: order.id }}
-                    className="block rounded-card focus-visible:outline-offset-4"
+                    variants={rowVariant}
+                    whileHover={{ y: -2 }}
+                    transition={{ duration: 0.18 }}
                   >
-                    <Card className="p-4 transition-colors hover:border-brand/40">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="break-all font-mono text-sm font-semibold text-ink">{order.orderCode}</p>
-                          <p className="text-sm text-muted">
-                            {order.customerName ?? 'Pelanggan'} · {formatDateTime(order.receivedAt)}
-                          </p>
+                    <Link
+                      to="/app/orders/$orderId"
+                      params={{ orderId: order.id }}
+                      className="block rounded-card focus-visible:outline-offset-4"
+                    >
+                      <Card className="p-4 transition-colors hover:border-brand/40">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="break-all font-mono text-sm font-semibold text-ink">{order.orderCode}</p>
+                            <p className="text-sm text-muted">
+                              {order.customerName ?? 'Pelanggan'} · {formatDateTime(order.receivedAt)}
+                            </p>
+                          </div>
+                          <StatusBadge status={order.status} size="compact" />
                         </div>
-                        <StatusBadge status={order.status} size="compact" />
-                      </div>
-                      <p className="mt-3 text-right text-base font-bold tabular-nums text-ink">
-                        {formatRupiah(order.totalAmount)}
-                      </p>
-                    </Card>
-                  </Link>
+                        <p className="mt-3 text-right text-base font-bold tabular-nums text-ink">
+                          {formatRupiah(order.totalAmount)}
+                        </p>
+                      </Card>
+                    </Link>
+                  </motion.div>
                 ))}
-              </div>
+              </motion.div>
             )}
           </section>
         </>

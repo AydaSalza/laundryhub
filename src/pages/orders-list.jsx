@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
+import { AnimatePresence, motion } from 'framer-motion'
 import { addMonths, eachDayOfInterval, endOfMonth, endOfWeek, format as formatCalendarDate, isSameDay, isSameMonth, startOfMonth, startOfWeek, subMonths } from 'date-fns'
 import { Check, ChevronDown, ChevronLeft, ChevronRight, PackageSearch, Plus, X } from 'lucide-react'
 
@@ -10,6 +11,7 @@ import { useAuth } from '@/lib/auth-context'
 import { ORDER_STATUSES, ORDER_STATUS_LABELS } from '@/lib/constants'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { formatRupiah } from '@/lib/money'
+import { popVariants, rowVariant, stagger } from '@/lib/motion'
 import {
   Button,
   ButtonLink,
@@ -227,9 +229,13 @@ export function OrdersList() {
               {isStaff ? (
                 <OrdersDataView orders={orders} showCustomer />
               ) : (
-                <div className="space-y-3">
-                  {orders.map((order) => <OrderCard key={order.id} order={order} showCustomer={false} />)}
-                </div>
+                <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-3">
+                  {orders.map((order) => (
+                    <motion.div key={order.id} variants={rowVariant} whileHover={{ y: -2 }} transition={{ duration: 0.18 }}>
+                      <OrderCard order={order} showCustomer={false} />
+                    </motion.div>
+                  ))}
+                </motion.div>
               )}
             </div>
           )}
@@ -402,17 +408,21 @@ function OrdersDataView({ orders, showCustomer }) {
               <TableHeader align="right">Total</TableHeader>
             </tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <motion.tbody variants={stagger(0.035)} initial="hidden" animate="show" className="divide-y divide-line">
             {orders.map((order) => (
               <OrderTableRow key={order.id} order={order} showCustomer={showCustomer} />
             ))}
-          </tbody>
+          </motion.tbody>
         </table>
       </div>
 
-      <div className="divide-y divide-line lg:hidden">
-        {orders.map((order) => <OrderMobileCard key={order.id} order={order} showCustomer={showCustomer} />)}
-      </div>
+      <motion.div variants={stagger(0.035)} initial="hidden" animate="show" className="divide-y divide-line lg:hidden">
+        {orders.map((order) => (
+          <motion.div key={order.id} variants={rowVariant}>
+            <OrderMobileCard order={order} showCustomer={showCustomer} />
+          </motion.div>
+        ))}
+      </motion.div>
     </Card>
   )
 }
@@ -427,7 +437,7 @@ function TableHeader({ children, align = 'left' }) {
 
 function OrderTableRow({ order, showCustomer }) {
   return (
-    <tr className="transition-colors hover:bg-canvas">
+    <motion.tr variants={rowVariant} className="transition-colors hover:bg-canvas">
       <td className="px-4 py-4">
         <Link to="/app/orders/$orderId" params={{ orderId: order.id }} className="font-mono text-xs font-semibold text-brand hover:underline">
           {order.orderCode}
@@ -439,7 +449,7 @@ function OrderTableRow({ order, showCustomer }) {
       <td className="whitespace-nowrap px-4 py-4"><StatusBadge status={order.status} size="compact" /></td>
       <td className="whitespace-nowrap px-4 py-4"><PaymentBadge status={order.paymentStatus} size="compact" /></td>
       <td className="whitespace-nowrap px-4 py-4 text-right text-sm font-semibold tabular-nums text-ink">{formatRupiah(order.totalAmount)}</td>
-    </tr>
+    </motion.tr>
   )
 }
 
@@ -546,11 +556,20 @@ function FilterPopover({ id, label, children, align = 'left', fitContent = false
         <span className={label.startsWith('Pilih') || label === 'Semua status' ? 'text-muted' : 'text-ink'}>{label}</span>
         <ChevronDown aria-hidden="true" className={`size-4 shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
-      {open ? (
-        <div role={fitContent ? 'dialog' : 'menu'} className={`absolute top-full z-30 mt-2 ${fitContent ? 'w-auto min-w-0 max-w-[calc(100vw-2rem)]' : 'w-full min-w-56'} rounded-xl border border-line bg-surface p-1.5 shadow-overlay ${align === 'right' ? 'left-0 sm:left-auto sm:right-0' : 'left-0'}`}>
-          {children({ close })}
-        </div>
-      ) : null}
+      <AnimatePresence>
+        {open ? (
+          <motion.div
+            role={fitContent ? 'dialog' : 'menu'}
+            variants={popVariants}
+            initial="hidden"
+            animate="show"
+            exit="exit"
+            className={`absolute top-full z-30 mt-2 ${fitContent ? 'w-auto min-w-0 max-w-[calc(100vw-2rem)]' : 'w-full min-w-56'} rounded-xl border border-line bg-surface p-1.5 shadow-overlay ${align === 'right' ? 'left-0 sm:left-auto sm:right-0' : 'left-0'}`}
+          >
+            {children({ close })}
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </div>
   )
 }

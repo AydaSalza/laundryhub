@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { AnimatePresence, motion } from 'framer-motion'
 import { Eye, EyeOff, LockKeyhole, LogIn, Mail, WashingMachine } from 'lucide-react'
 
 import { useAuth } from '@/lib/auth-context'
 import { useToast } from '@/lib/toast-context'
 import { errorMessage } from '@/lib/error-message'
+import { fadeUp, spring, stagger } from '@/lib/motion'
 import { Button, Card, Field, Input } from '@/components/ui'
 
 export const Route = createFileRoute('/login')({
@@ -63,18 +65,28 @@ function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-canvas px-4 py-10">
+    <motion.main
+      variants={stagger(0.07, 0.05)}
+      initial="hidden"
+      animate="show"
+      className="flex min-h-screen items-center justify-center bg-canvas px-4 py-10"
+    >
       <div className="w-full max-w-md">
-        <div className="mb-7 text-center">
-          <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-brand text-white">
+        <motion.div variants={fadeUp} className="mb-7 text-center">
+          <motion.span
+            whileHover={{ rotate: -6, scale: 1.05 }}
+            transition={spring}
+            className="mx-auto grid size-14 place-items-center rounded-2xl bg-brand text-white"
+          >
             <WashingMachine aria-hidden="true" className="size-8" />
-          </span>
+          </motion.span>
           <h1 className="mt-4 text-2xl font-bold text-ink sm:text-3xl">LaundryHub</h1>
           <p className="mt-1 text-sm text-muted sm:text-base">
             Masuk memakai akun owner, karyawan, atau pelanggan.
           </p>
-        </div>
+        </motion.div>
 
+        <motion.div variants={fadeUp}>
         <Card className="p-5 sm:p-6">
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             <Field label="Email" htmlFor="email" required error={errors.email}>
@@ -130,15 +142,27 @@ function LoginPage() {
               </div>
             </Field>
 
-            {errors.form ? (
-              <p role="alert" className="rounded-lg border border-danger/20 bg-danger-container p-3 text-sm font-semibold text-danger-on-container">
-                {errors.form}
-              </p>
-            ) : null}
+            <AnimatePresence initial={false}>
+              {errors.form ? (
+                <motion.p
+                  key="form-error"
+                  role="alert"
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.2 }}
+                  className="rounded-lg border border-danger/20 bg-danger-container p-3 text-sm font-semibold text-danger-on-container"
+                >
+                  {errors.form}
+                </motion.p>
+              ) : null}
+            </AnimatePresence>
 
-            <Button type="submit" fullWidth loading={submitting} icon={LogIn}>
-              Masuk
-            </Button>
+            <motion.div whileTap={{ scale: 0.99 }}>
+              <Button type="submit" fullWidth loading={submitting} icon={LogIn}>
+                Masuk
+              </Button>
+            </motion.div>
           </form>
 
           <p className="mt-4 flex items-start gap-2 text-sm text-muted">
@@ -146,7 +170,8 @@ function LoginPage() {
             Akun pelanggan dibuatkan oleh karyawan di lokasi laundry.
           </p>
         </Card>
+        </motion.div>
       </div>
-    </main>
+    </motion.main>
   )
 }

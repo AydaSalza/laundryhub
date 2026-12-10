@@ -1,9 +1,11 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { HeadContent, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
+import { MotionConfig } from 'framer-motion'
 
 import appCss from '@/styles.css?url'
 import { AuthProvider } from '@/components/auth-provider'
 import { ToastProvider } from '@/components/toast'
+import { useSmoothScroll } from '@/lib/smooth-scroll'
 import { createQueryClient } from '@/router'
 
 const fallbackQueryClient = createQueryClient()
@@ -21,12 +23,6 @@ export const Route = createRootRoute({
       },
     ],
     links: [
-      { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
-      { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossOrigin: 'anonymous' },
-      {
-        rel: 'stylesheet',
-        href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap',
-      },
       {
         rel: 'stylesheet',
         href: appCss,
@@ -68,14 +64,17 @@ function RootDocument({ children }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext()
+  useSmoothScroll()
 
   return (
     <QueryClientProvider client={queryClient ?? fallbackQueryClient}>
-      <AuthProvider>
-        <ToastProvider>
-          <Outlet />
-        </ToastProvider>
-      </AuthProvider>
+      <MotionConfig reducedMotion="user">
+        <AuthProvider>
+          <ToastProvider>
+            <Outlet />
+          </ToastProvider>
+        </AuthProvider>
+      </MotionConfig>
     </QueryClientProvider>
   )
 }

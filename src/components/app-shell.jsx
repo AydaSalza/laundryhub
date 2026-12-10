@@ -14,8 +14,16 @@ import {
   X,
 } from 'lucide-react'
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
+import { AnimatePresence, motion } from 'framer-motion'
 
 import { useAuth } from '@/lib/auth-context'
+import {
+  backdropVariants,
+  drawerVariants,
+  pageVariants,
+  spring,
+} from '@/lib/motion'
+import { pauseSmoothScroll, resumeSmoothScroll } from '@/lib/smooth-scroll'
 import { Button, IconButton } from '@/components/ui'
 
 const ROLE_LABELS = { owner: 'Owner', employee: 'Karyawan', customer: 'Pelanggan' }
@@ -57,36 +65,61 @@ function isActive(pathname, item) {
   return pathname === item.to || pathname.startsWith(`${item.to}/`)
 }
 
+function NavItem({ item, pathname, scope, onNavigate }) {
+  const active = isActive(pathname, item)
+  const Icon = item.icon
+
+  return (
+    <Link
+      to={item.to}
+      aria-current={active ? 'page' : undefined}
+      onClick={onNavigate}
+      className="relative block rounded-lg outline-none"
+    >
+      <motion.div
+        whileTap={{ scale: 0.98 }}
+        transition={spring}
+        className={`relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-semibold transition-colors ${
+          active ? 'font-bold text-brand-on-container' : 'text-muted hover:bg-canvas hover:text-ink'
+        }`}
+      >
+        {active ? (
+          <>
+            <motion.span
+              layoutId={`sidebar-active-pill-${scope}`}
+              className="absolute inset-0 rounded-lg bg-brand-container"
+              transition={spring}
+            />
+            <motion.span
+              layoutId={`sidebar-active-bar-${scope}`}
+              className="absolute inset-y-2 left-0 w-1 rounded-full bg-brand"
+              transition={spring}
+            />
+          </>
+        ) : null}
+        <Icon aria-hidden="true" className="relative z-10 size-5 shrink-0" />
+        <span className="relative z-10 truncate">{item.label}</span>
+      </motion.div>
+    </Link>
+  )
+}
+
 export function AppShell({ children }) {
   const { profile, logout } = useAuth()
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [mobileMenuRendered, setMobileMenuRendered] = useState(false)
   const menuButtonRef = useRef(null)
   const drawerRef = useRef(null)
-  const closeTimerRef = useRef(null)
   const role = profile?.role ?? 'customer'
   const sideItems = SIDE_NAV[role] ?? SIDE_NAV.customer
+  const [lastPathname, setLastPathname] = useState(pathname)
 
-  const openMobileMenu = () => {
-    if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current)
-    setMobileMenuRendered(true)
-    window.requestAnimationFrame(() => setMobileMenuOpen(true))
-  }
-
-  const closeMobileMenu = () => {
+  // Tutup drawer saat navigasi selesai tanpa memicu render berantai di effect.
+  if (lastPathname !== pathname) {
+    setLastPathname(pathname)
     setMobileMenuOpen(false)
-    if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current)
-    closeTimerRef.current = window.setTimeout(() => {
-      setMobileMenuRendered(false)
-      closeTimerRef.current = null
-    }, 180)
   }
-
-  useEffect(() => () => {
-    if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current)
-  }, [])
 
   useEffect(() => {
     if (!mobileMenuOpen) return undefined
@@ -94,6 +127,8 @@ export function AppShell({ children }) {
     const trigger = menuButtonRef.current
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
+    pauseSmoothScroll()
+
     const getFocusable = () =>
       Array.from(
         drawerRef.current?.querySelectorAll(
@@ -106,7 +141,7 @@ export function AppShell({ children }) {
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
         event.preventDefault()
-        closeMobileMenu()
+        setMobileMenuOpen(false)
         return
       }
       if (event.key !== 'Tab') return
@@ -129,12 +164,13 @@ export function AppShell({ children }) {
     return () => {
       document.removeEventListener('keydown', handleKeyDown)
       document.body.style.overflow = previousOverflow
+      resumeSmoothScroll()
       trigger?.focus()
     }
   }, [mobileMenuOpen])
 
   const handleLogout = async () => {
-    closeMobileMenu()
+    setMobileMenuOpen(false)
     await logout()
     navigate({ to: '/login', replace: true })
   }
@@ -151,9 +187,13 @@ export function AppShell({ children }) {
       {/* Sidebar desktop */}
       <aside className="hidden w-64 shrink-0 border-r border-line bg-surface p-4 lg:flex lg:flex-col">
         <Link to="/app" className="flex items-center gap-3 rounded-lg px-2 py-2">
-          <span className="grid size-9 place-items-center rounded-lg bg-brand text-white">
+          <motion.span
+            whileHover={{ rotate: -6, scale: 1.04 }}
+            transition={spring}
+            className="grid size-9 place-items-center rounded-lg bg-brand text-white"
+          >
             <WashingMachine aria-hidden="true" className="size-6" />
-          </span>
+          </motion.span>
           <span className="text-lg font-bold leading-tight text-ink">LaundryHub</span>
         </Link>
 
@@ -168,25 +208,14 @@ export function AppShell({ children }) {
         </div>
 
         <nav aria-label="Navigasi utama" className="mt-6 flex-1 space-y-1">
-          {sideItems.map((item) => {
-            const active = isActive(pathname, item)
-            const Icon = item.icon
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                aria-current={active ? 'page' : undefined}
-                className={`relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-semibold transition-colors active:bg-line ${
-                  active
-                    ? 'bg-brand-container font-bold text-brand-on-container before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-brand'
-                    : 'text-muted hover:bg-canvas hover:text-ink'
-                }`}
-              >
-                <Icon aria-hidden="true" className="size-5 shrink-0" />
-                {item.label}
-              </Link>
-            )
-          })}
+          {sideItems.map((item) => (
+            <NavItem
+              key={item.to}
+              item={item}
+              pathname={pathname}
+              scope="desktop"
+            />
+          ))}
         </nav>
 
         <div className="border-t border-line pt-3">
@@ -217,7 +246,7 @@ export function AppShell({ children }) {
               icon={mobileMenuOpen ? X : Menu}
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-navigation"
-              onClick={mobileMenuOpen ? closeMobileMenu : openMobileMenu}
+              onClick={() => setMobileMenuOpen((open) => !open)}
             >
               Menu
             </Button>
@@ -225,61 +254,67 @@ export function AppShell({ children }) {
         </header>
 
         <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-4 pb-10 pt-5 sm:px-6 sm:pt-8">
-          {children}
+          <motion.div
+            key={pathname}
+            variants={pageVariants}
+            initial="initial"
+            animate="animate"
+          >
+            {children}
+          </motion.div>
         </main>
       </div>
 
-      {mobileMenuRendered ? (
-        <>
-          <button
-            type="button"
-            aria-label="Tutup menu"
-            className={`mobile-menu-backdrop fixed inset-0 z-40 bg-ink/40 lg:hidden ${mobileMenuOpen ? 'is-open' : ''}`}
-            onClick={closeMobileMenu}
-          />
-          <aside
-            ref={drawerRef}
-            id="mobile-navigation"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Navigasi utama"
-            className={`mobile-menu-drawer fixed inset-y-0 left-0 z-50 flex w-[min(20rem,calc(100vw-3rem))] flex-col border-r border-line bg-surface p-4 shadow-overlay lg:hidden ${mobileMenuOpen ? 'is-open' : ''}`}
-          >
-            <div className="flex items-center justify-between gap-3 border-b border-line pb-4">
-              <div className="min-w-0">
-                <p className="truncate font-bold text-ink">{profile?.full_name}</p>
-                <p className="text-sm text-muted">{ROLE_LABELS[role] ?? role}</p>
+      <AnimatePresence>
+        {mobileMenuOpen ? (
+          <>
+            <motion.button
+              type="button"
+              aria-label="Tutup menu"
+              variants={backdropVariants}
+              initial="hidden"
+              animate="show"
+              exit="exit"
+              className="fixed inset-0 z-40 bg-ink/40 backdrop-blur-[2px] lg:hidden"
+              onClick={() => setMobileMenuOpen(false)}
+            />
+            <motion.aside
+              ref={drawerRef}
+              id="mobile-navigation"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Navigasi utama"
+              variants={drawerVariants}
+              initial="hidden"
+              animate="show"
+              exit="exit"
+              className="fixed inset-y-0 left-0 z-50 flex w-[min(20rem,calc(100vw-3rem))] flex-col border-r border-line bg-surface p-4 shadow-overlay lg:hidden"
+            >
+              <div className="flex items-center justify-between gap-3 border-b border-line pb-4">
+                <div className="min-w-0">
+                  <p className="truncate font-bold text-ink">{profile?.full_name}</p>
+                  <p className="text-sm text-muted">{ROLE_LABELS[role] ?? role}</p>
+                </div>
+                <IconButton label="Tutup menu" icon={X} onClick={() => setMobileMenuOpen(false)} />
               </div>
-              <IconButton label="Tutup menu" icon={X} onClick={closeMobileMenu} />
-            </div>
-            <nav className="mt-4 flex-1 space-y-1" aria-label="Navigasi halaman">
-              {sideItems.map((item) => {
-                const active = isActive(pathname, item)
-                const Icon = item.icon
-                return (
-                  <Link
+              <nav data-lenis-prevent className="mt-4 flex-1 space-y-1 overflow-y-auto" aria-label="Navigasi halaman">
+                {sideItems.map((item) => (
+                  <NavItem
                     key={item.to}
-                    to={item.to}
-                    aria-current={active ? 'page' : undefined}
-                    onClick={closeMobileMenu}
-                    className={`relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-semibold transition-colors active:bg-line ${
-                      active
-                        ? 'bg-brand-container font-bold text-brand-on-container before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-brand'
-                        : 'text-muted hover:bg-canvas hover:text-ink'
-                    }`}
-                  >
-                    <Icon aria-hidden="true" className="size-5 shrink-0" />
-                    {item.label}
-                  </Link>
-                )
-              })}
-            </nav>
-            <Button variant="secondary" fullWidth icon={LogOut} onClick={handleLogout}>
-              Keluar
-            </Button>
-          </aside>
-        </>
-      ) : null}
+                    item={item}
+                    pathname={pathname}
+                    scope="mobile"
+                    onNavigate={() => setMobileMenuOpen(false)}
+                  />
+                ))}
+              </nav>
+              <Button variant="secondary" fullWidth icon={LogOut} onClick={handleLogout}>
+                Keluar
+              </Button>
+            </motion.aside>
+          </>
+        ) : null}
+      </AnimatePresence>
     </div>
   )
 }
