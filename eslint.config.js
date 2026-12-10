@@ -15,6 +15,9 @@ export default defineConfig([
     'playwright-report',
     'test-results',
     '**/routeTree.gen.*',
+    // Tooling agen lokal, bukan kode aplikasi.
+    '.opencode',
+    '.impeccable',
   ]),
   {
     files: [
