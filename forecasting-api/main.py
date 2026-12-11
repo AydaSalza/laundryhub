@@ -19,7 +19,7 @@ PROJECT_DIR = Path(__file__).resolve().parent.parent
 
 load_dotenv(PROJECT_DIR / ".env")
 
-MODEL_DIR = PROJECT_DIR / "data-science" / "models"
+MODEL_DIR = Path(__file__).resolve().parent / "models"
 
 RIDGE_PATH = MODEL_DIR / "order_forecasting_ridge_final.joblib"
 WEIGHTED_PATH = MODEL_DIR / "order_forecasting_weighted_ridge_final.joblib"

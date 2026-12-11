@@ -6,7 +6,7 @@ export const Route = createFileRoute('/api/forecast')({
     handlers: {
       GET: async () => {
         // API harus menggunakan alamat cloud, bukan localhost.
-        const apiUrl = process.env.FORECAST_API_URL
+        const apiUrl = process.env.FORECASTING_URL
 
         if (!apiUrl) {
           return Response.json(
