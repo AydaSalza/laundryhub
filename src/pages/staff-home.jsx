@@ -13,7 +13,6 @@ import {
   Card,
   EmptyState,
   ErrorState,
-  LoadingState,
   PageHeader,
   SectionTitle,
   StatCard,
@@ -30,7 +29,6 @@ export function StaffHome() {
   })
 
   const orders = ordersQuery.data?.recent ?? []
-  const counts = ordersQuery.data?.counts ?? { total: 0, inProgress: 0, completed: 0 }
 
   return (
     <>
@@ -44,36 +42,14 @@ export function StaffHome() {
         }
       />
 
-      <div className="mb-6">
-        <ForecastCard compact />
-      </div>
-
-      {ordersQuery.isLoading ? (
-        <LoadingState label="Memuat ringkasan dan pesanan terbaru..." cards={4} />
-      ) : ordersQuery.isError ? (
+      {ordersQuery.isError ? (
         <ErrorState
           message="Ringkasan dan pesanan terbaru gagal dimuat. Coba muat ulang."
           onRetry={() => ordersQuery.refetch()}
         />
       ) : (
         <>
-          <motion.section
-            variants={stagger(0.07)}
-            initial="hidden"
-            animate="show"
-            className="mb-8 grid gap-4 sm:grid-cols-2 md:grid-cols-3"
-          >
-            <motion.div variants={cardVariant}><StatCard label="Total pesanan" value={counts.total} icon={ClipboardList} /></motion.div>
-            <motion.div variants={cardVariant}>
-              <StatCard
-                label="Sedang diproses"
-                value={counts.inProgress}
-                icon={Truck}
-                tone="warning"
-              />
-            </motion.div>
-            <motion.div variants={cardVariant}><StatCard label="Selesai" value={counts.completed} icon={PackageCheck} tone="success" /></motion.div>
-          </motion.section>
+          <CountsSection counts={ordersQuery.data?.counts} />
 
           <section>
             <SectionTitle
@@ -89,7 +65,9 @@ export function StaffHome() {
               Pesanan terbaru
             </SectionTitle>
 
-            {orders.length === 0 ? (
+            {!ordersQuery.data ? (
+              <OrderListSkeleton />
+            ) : orders.length === 0 ? (
               <EmptyState
                 icon={ClipboardList}
                 title="Belum ada pesanan"
@@ -139,8 +117,81 @@ export function StaffHome() {
               </motion.div>
             )}
           </section>
+
+          {/* Prediksi memakai layanan terpisah dan tidak boleh menahan konten utama,
+              jadi kartunya diletakkan setelah daftar pesanan. */}
+          <div className="mt-8">
+            <ForecastCard compact />
+          </div>
         </>
       )}
     </>
+  )
+}
+
+function CountsSection({ counts }) {
+  if (!counts) {
+    return (
+      <>
+        <p role="status" className="sr-only">
+          Memuat ringkasan pesanan...
+        </p>
+        <section
+          aria-busy="true"
+          className="mb-8 grid gap-4 sm:grid-cols-2 md:grid-cols-3"
+        >
+          {[0, 1, 2].map((index) => (
+            <Card key={index} className="p-4 sm:p-5" aria-hidden="true">
+              <div className="flex items-start justify-between gap-3">
+                <span className="h-5 w-28 rounded bg-surface-subtle" />
+                <span className="size-10 shrink-0 rounded-lg bg-surface-subtle" />
+              </div>
+              <span className="mt-3 block h-8 w-20 rounded bg-surface-subtle" />
+            </Card>
+          ))}
+        </section>
+      </>
+    )
+  }
+
+  return (
+    <motion.section
+      variants={stagger(0.07)}
+      initial="hidden"
+      animate="show"
+      className="mb-8 grid gap-4 sm:grid-cols-2 md:grid-cols-3"
+    >
+      <motion.div variants={cardVariant}><StatCard label="Total pesanan" value={counts.total} icon={ClipboardList} /></motion.div>
+      <motion.div variants={cardVariant}>
+        <StatCard
+          label="Sedang diproses"
+          value={counts.inProgress}
+          icon={Truck}
+          tone="warning"
+        />
+      </motion.div>
+      <motion.div variants={cardVariant}><StatCard label="Selesai" value={counts.completed} icon={PackageCheck} tone="success" /></motion.div>
+    </motion.section>
+  )
+}
+
+// Kerangka mengikuti tinggi kartu pesanan akhir supaya daftar tidak melompat
+// saat data tiba.
+function OrderListSkeleton() {
+  return (
+    <div className="space-y-3" aria-hidden="true">
+      {[0, 1, 2].map((index) => (
+        <Card key={index} className="p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <span className="block h-5 w-32 rounded bg-surface-subtle" />
+              <span className="mt-2 block h-5 w-48 max-w-full rounded bg-surface-subtle" />
+            </div>
+            <span className="h-7 w-24 rounded-full bg-surface-subtle" />
+          </div>
+          <span className="ml-auto mt-3 block h-5 w-24 rounded bg-surface-subtle" />
+        </Card>
+      ))}
+    </div>
   )
 }
