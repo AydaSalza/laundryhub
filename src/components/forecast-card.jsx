@@ -7,7 +7,7 @@ import {
   TrendingUp,
 } from 'lucide-react'
 
-import { Badge, Card, ErrorState, LoadingState } from '@/components/ui'
+import { Badge, Card, ErrorState } from '@/components/ui'
 
 const numberFormatter = new Intl.NumberFormat('id-ID')
 
@@ -60,6 +60,85 @@ function ForecastValue({ label, value, description }) {
   )
 }
 
+// Kerangka mengikuti bentuk kartu akhir (header, dua kotak prediksi, dua baris
+// keterangan, kotak sumber data). Tujuannya agar tinggi kartu tidak berubah saat
+// data prediksi tiba, sehingga grid metrik di atasnya tidak bergeser.
+function ForecastCardSkeleton({ compact = false }) {
+  if (compact) {
+    return (
+      <Card className="p-4 sm:p-5" aria-hidden="true">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <span className="block h-6 w-40 rounded bg-surface-subtle" />
+            <span className="mt-2 block h-5 w-48 max-w-full rounded bg-surface-subtle" />
+          </div>
+          <span className="h-6 w-16 rounded bg-surface-subtle" />
+        </div>
+        <div className="mt-4 flex items-end justify-between gap-3">
+          <div>
+            <span className="block h-9 w-16 rounded bg-surface-subtle" />
+            <span className="mt-1 block h-5 w-32 rounded bg-surface-subtle" />
+          </div>
+          <span className="size-10 rounded-lg bg-surface-subtle" />
+        </div>
+        <span className="mt-3 block h-4 w-56 max-w-full rounded bg-surface-subtle" />
+      </Card>
+    )
+  }
+
+  return (
+    <Card className="p-4 sm:p-6" aria-hidden="true">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <span className="block h-6 w-56 max-w-full rounded bg-surface-subtle" />
+          <span className="mt-2 block h-5 w-72 max-w-full rounded bg-surface-subtle" />
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="h-6 w-32 rounded bg-surface-subtle" />
+          <span className="size-10 shrink-0 rounded-lg bg-surface-subtle" />
+        </div>
+      </div>
+
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+        {[0, 1].map((index) => (
+          <div key={index} className="rounded-xl border border-line bg-canvas p-4">
+            <span className="block h-4 w-40 max-w-full rounded bg-surface-subtle" />
+            <span className="mt-2 block h-9 w-24 rounded bg-surface-subtle" />
+            <span className="mt-1 block h-4 w-28 rounded bg-surface-subtle" />
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-5 grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
+        {[0, 1].map((index) => (
+          <div key={index} className="flex items-start gap-3">
+            <span className="mt-0.5 size-5 shrink-0 rounded bg-surface-subtle" />
+            <div>
+              <span className="block h-4 w-24 rounded bg-surface-subtle" />
+              <span className="mt-2 block h-5 w-36 rounded bg-surface-subtle" />
+              <span className="mt-1 block h-4 w-40 max-w-full rounded bg-surface-subtle" />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-5 rounded-xl border border-line p-4">
+        <span className="block h-5 w-36 rounded bg-surface-subtle" />
+        <div className="mt-3 grid grid-cols-3 gap-3">
+          {[0, 1, 2].map((index) => (
+            <div key={index}>
+              <span className="block h-4 w-14 rounded bg-surface-subtle" />
+              <span className="mt-1 block h-5 w-10 rounded bg-surface-subtle" />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <span className="mt-4 block h-4 w-full rounded bg-surface-subtle" />
+    </Card>
+  )
+}
+
 export function ForecastCard({ compact = false }) {
   const {
     data,
@@ -76,7 +155,7 @@ export function ForecastCard({ compact = false }) {
   })
 
   if (isLoading) {
-    return <LoadingState label="Memuat prediksi pesanan..." cards={1} />
+    return <ForecastCardSkeleton compact={compact} />
   }
 
   if (isError) {

@@ -31,7 +31,6 @@ import {
   ButtonLink,
   Card,
   ErrorState,
-  LoadingState,
   PageHeader,
   PaymentBadge,
   StatusBadge,
@@ -68,23 +67,42 @@ export function OwnerDashboard() {
     queryFn: () => getOwnerDashboard(),
   })
 
-  if (dashboardQuery.isLoading) {
-    return (
-      <>
-        <PageHeader title="Overview" subtitle="Ringkasan operasional laundry." />
-        <LoadingState label="Memuat ringkasan operasional..." cards={4} />
-      </>
-    )
-  }
+  // Header memakai teks final di semua state supaya tidak ada reflow saat data tiba,
+  // dan supaya kalimat terbesar di layar pertama sudah ada di HTML SSR.
+  const header = (
+    <PageHeader
+      title="Overview"
+      subtitle="Ringkasan operasional, pendapatan, dan performa layanan laundry."
+      action={
+        <ButtonLink to="/app/orders" variant="secondary" icon={ClipboardList}>
+          Lihat semua pesanan
+        </ButtonLink>
+      }
+    />
+  )
 
   if (dashboardQuery.isError) {
     return (
       <>
-        <PageHeader title="Overview" subtitle="Ringkasan operasional laundry." />
+        {header}
         <ErrorState
           message="Data dashboard belum dapat dimuat. Periksa koneksi lalu coba lagi."
           onRetry={() => dashboardQuery.refetch()}
         />
+      </>
+    )
+  }
+
+  // Kerangka metrik dan kartu prediksi tampil lebih dulu, jadi permintaan prediksi
+  // berjalan bersamaan dengan data dashboard, bukan sesudahnya.
+  if (!dashboardQuery.data) {
+    return (
+      <>
+        {header}
+        <MetricsSection summary={undefined} />
+        <div className="mb-6">
+          <ForecastCard />
+        </div>
       </>
     )
   }
@@ -96,46 +114,13 @@ export function OwnerDashboard() {
 
   return (
     <>
-      <PageHeader
-        title="Overview"
-        subtitle="Ringkasan operasional, pendapatan, dan performa layanan laundry."
-        action={
-          <ButtonLink to="/app/orders" variant="secondary" icon={ClipboardList}>
-            Lihat semua pesanan
-          </ButtonLink>
-        }
-      />
+      {header}
+
+      <MetricsSection summary={summary} />
 
       <div className="mb-6">
         <ForecastCard />
       </div>
-
-      <motion.section
-        aria-label="Empat metrik utama operasional"
-        variants={stagger(0.07)}
-        initial="hidden"
-        animate="show"
-        className="mb-8 grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4"
-      >
-        <motion.div variants={cardVariant} whileHover={{ y: -3 }} className="h-full">
-          <MetricCard label="Total pesanan" value={summary.totalOrders} icon={ReceiptText} hint="Sepanjang waktu" />
-        </motion.div>
-        <motion.div variants={cardVariant} whileHover={{ y: -3 }} className="h-full">
-          <MetricCard label="Pendapatan total" value={summary.revenue} icon={Coins} compact format="rupiah" hint="Sepanjang waktu" />
-        </motion.div>
-        <motion.div variants={cardVariant} whileHover={{ y: -3 }} className="h-full">
-          <MetricCard label="Pesanan aktif" value={summary.inProgressOrders} icon={Activity} hint="Dalam proses" />
-        </motion.div>
-        <motion.div variants={cardVariant} whileHover={{ y: -3 }} className="h-full">
-          <MetricCard
-            label="Belum lunas"
-            value={summary.unpaidOrders}
-            icon={CreditCard}
-            tone="danger"
-            hint={`${formatRupiah(summary.receivable)} sisa tagihan`}
-          />
-        </motion.div>
-      </motion.section>
 
       <motion.section
         aria-label="Tren operasional 7 hari terakhir"
@@ -308,6 +293,74 @@ export function OwnerDashboard() {
         Angka dihitung langsung dari pesanan dan pembayaran yang tersimpan.
       </p>
     </>
+  )
+}
+
+function MetricsSection({ summary }) {
+  if (!summary) {
+    return (
+      <>
+        <p role="status" className="sr-only">
+          Memuat ringkasan operasional...
+        </p>
+        <section
+          aria-busy="true"
+          aria-label="Empat metrik utama operasional"
+          className="mb-8 grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          <MetricCardSkeleton />
+          <MetricCardSkeleton />
+          <MetricCardSkeleton />
+          <MetricCardSkeleton />
+        </section>
+      </>
+    )
+  }
+
+  return (
+    <motion.section
+      aria-label="Empat metrik utama operasional"
+      variants={stagger(0.07)}
+      initial="hidden"
+      animate="show"
+      className="mb-8 grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4"
+    >
+      <motion.div variants={cardVariant} whileHover={{ y: -3 }} className="h-full">
+        <MetricCard label="Total pesanan" value={summary.totalOrders} icon={ReceiptText} hint="Sepanjang waktu" />
+      </motion.div>
+      <motion.div variants={cardVariant} whileHover={{ y: -3 }} className="h-full">
+        <MetricCard label="Pendapatan total" value={summary.revenue} icon={Coins} compact format="rupiah" hint="Sepanjang waktu" />
+      </motion.div>
+      <motion.div variants={cardVariant} whileHover={{ y: -3 }} className="h-full">
+        <MetricCard label="Pesanan aktif" value={summary.inProgressOrders} icon={Activity} hint="Dalam proses" />
+      </motion.div>
+      <motion.div variants={cardVariant} whileHover={{ y: -3 }} className="h-full">
+        <MetricCard
+          label="Belum lunas"
+          value={summary.unpaidOrders}
+          icon={CreditCard}
+          tone="danger"
+          hint={`${formatRupiah(summary.receivable)} sisa tagihan`}
+        />
+      </motion.div>
+    </motion.section>
+  )
+}
+
+// Tinggi kerangka mengikuti kartu akhir (baris label, ikon, nilai, hint) supaya
+// penggantian kerangka ke isi tidak menggeser kartu prediksi di bawahnya.
+function MetricCardSkeleton() {
+  return (
+    <Card className="flex h-full flex-col justify-between gap-3 p-5 sm:p-6">
+      <span className="flex items-center justify-between gap-3">
+        <span className="h-5 w-24 rounded bg-surface-subtle" />
+        <span className="size-9 shrink-0 rounded-lg bg-surface-subtle" />
+      </span>
+      <span className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
+        <span className="h-8 w-28 rounded bg-surface-subtle" />
+        <span className="h-5 w-20 rounded bg-surface-subtle" />
+      </span>
+    </Card>
   )
 }
 
