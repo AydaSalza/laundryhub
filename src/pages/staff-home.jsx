@@ -42,6 +42,10 @@ export function StaffHome() {
         }
       />
 
+      <div className="mb-6">
+        <ForecastCard compact />
+      </div>
+
       {ordersQuery.isError ? (
         <ErrorState
           message="Ringkasan dan pesanan terbaru gagal dimuat. Coba muat ulang."
@@ -117,12 +121,6 @@ export function StaffHome() {
               </motion.div>
             )}
           </section>
-
-          {/* Prediksi memakai layanan terpisah dan tidak boleh menahan konten utama,
-              jadi kartunya diletakkan setelah daftar pesanan. */}
-          <div className="mt-8">
-            <ForecastCard compact />
-          </div>
         </>
       )}
     </>

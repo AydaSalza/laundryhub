@@ -43,6 +43,26 @@ npm install
 npm run build
 ```
 
+## Layanan prediksi
+
+Kartu "Prediksi Pesanan" memakai layanan Python terpisah. Siapkan sekali:
+
+```powershell
+cd forecasting-api
+python -m venv .venv
+.\.venv\Scripts\pip.exe install -r requirements.txt
+cd ..
+```
+
+Jalankan di terminal lain selagi aplikasi dipakai:
+
+```bash
+npm run forecast
+```
+
+Tanpa layanan ini kartu prediksi tetap tampil dengan pesan "Prediksi belum
+bisa dimuat" dan tombol "Coba lagi", jadi halaman lain tidak ikut gagal.
+
 ---
 
 **LaundryHub – Integrated Laundry Management Platform**

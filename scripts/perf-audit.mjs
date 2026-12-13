@@ -10,6 +10,8 @@
  *   npm run perf -- --path /app --email owner@laundryhub.demo --password '...' --desktop
  *
  * Prasyarat: server produksi sudah jalan di --base (default http://localhost:3000).
+ *
+ * Opsi lain: --desktop, --save-assets (menyimpan trace untuk analisis).
  */
 
 import fs from 'node:fs'
@@ -28,8 +30,8 @@ function readArgs(argv) {
     const key = argv[index]
     const next = argv[index + 1]
 
-    if (key === '--desktop') {
-      args.desktop = true
+    if (key === '--desktop' || key === '--save-assets') {
+      args[key.slice(2)] = true
       continue
     }
 
@@ -109,6 +111,7 @@ try {
       port: chrome.port,
       output: 'json',
       logLevel: 'error',
+      saveAssets: Boolean(args['save-assets']),
       onlyCategories: ['performance', 'accessibility'],
       extraHeaders: cookieHeader ? { Cookie: cookieHeader.replace('Cookie: ', '') } : undefined,
       ...(args.desktop
@@ -134,6 +137,13 @@ try {
 
     results.push(row)
     fs.writeFileSync(path.join(outDir, `run-${run}.json`), JSON.stringify(report))
+
+    if (args['save-assets'] && runnerResult.artifacts?.Trace) {
+      fs.writeFileSync(
+        path.join(outDir, `trace-run-${run}.json`),
+        JSON.stringify(runnerResult.artifacts.Trace),
+      )
+    }
 
     console.log(
       `run ${run}`.padEnd(6),

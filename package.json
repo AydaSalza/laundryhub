@@ -13,6 +13,7 @@
     "generate-routes": "node scripts/generate-routes.mjs",
     "lint": "eslint .",
     "perf": "node scripts/perf-audit.mjs",
+    "forecast": "node scripts/run-forecast.mjs",
     "check": "npm run lint && npm run build",
     "preview": "vite preview",
     "db:generate": "drizzle-kit generate",
