@@ -1,6 +1,8 @@
-import { Children, cloneElement, useEffect, useId, useRef } from 'react'
+import { Children, cloneElement, useEffect, useId, useRef, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 
 import { Link } from '@tanstack/react-router'
+import { AnimatePresence, motion } from 'framer-motion'
 import {
   AlertCircle,
   ArrowLeft,
@@ -21,6 +23,9 @@ import {
   PAYMENT_METHOD_LABELS,
 } from '@/lib/constants'
 import { formatDateTime } from '@/lib/format'
+import { backdropVariants, modalVariants, rowVariant, spring, stagger } from '@/lib/motion'
+import { pauseSmoothScroll, resumeSmoothScroll } from '@/lib/smooth-scroll'
+import { AnimatedNumber } from '@/components/animated-number'
 
 const cx = (...values) => values.filter(Boolean).join(' ')
 
@@ -29,15 +34,17 @@ const cx = (...values) => values.filter(Boolean).join(' ')
 /* -------------------------------------------------------------------------- */
 
 const BUTTON_BASE =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-[background-color,border-color,color,transform,box-shadow] duration-150 active:translate-y-px disabled:cursor-not-allowed'
+  'inline-flex min-h-11 select-none items-center justify-center gap-2 whitespace-nowrap rounded-[10px] px-4 text-sm font-semibold tracking-[-0.01em] transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out hover:-translate-y-px active:translate-y-0 disabled:translate-y-0 disabled:cursor-not-allowed'
 
 const BUTTON_VARIANTS = {
   primary:
-    'bg-brand text-white shadow-card hover:bg-brand-dark active:bg-brand-dark active:shadow-none disabled:bg-brand-container disabled:text-brand-on-container',
+    'border border-brand-dark/25 bg-brand text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_1px_2px_rgba(15,23,42,0.18)] hover:bg-brand-dark hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_4px_12px_rgba(37,99,235,0.3)] active:bg-brand-dark active:shadow-[inset_0_1px_2px_rgba(15,23,42,0.3)] disabled:border-brand-container disabled:bg-brand-container disabled:text-brand-on-container disabled:shadow-none',
   secondary:
-    'border border-control bg-surface text-ink hover:border-brand hover:bg-canvas active:bg-line disabled:border-line disabled:text-muted',
-  ghost: 'text-brand hover:bg-brand-container hover:text-brand-on-container active:bg-brand-container active:text-brand-on-container disabled:text-muted',
-  danger: 'bg-danger text-white hover:brightness-95 active:brightness-90 disabled:bg-danger-container disabled:text-danger-on-container',
+    'border border-control bg-surface text-ink shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-brand hover:bg-brand-container/35 hover:text-brand-on-container hover:shadow-[0_2px_8px_rgba(37,99,235,0.12)] active:border-brand active:bg-brand-container/60 disabled:border-line disabled:bg-surface-subtle disabled:text-muted disabled:shadow-none',
+  ghost:
+    'text-brand hover:bg-brand-container/70 hover:text-brand-on-container active:bg-brand-container disabled:text-muted',
+  danger:
+    'border border-danger-dark/25 bg-danger text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_1px_2px_rgba(15,23,42,0.18)] hover:bg-danger-dark hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_4px_12px_rgba(220,38,38,0.28)] active:bg-danger-dark active:shadow-[inset_0_1px_2px_rgba(15,23,42,0.3)] disabled:border-danger-container disabled:bg-danger-container disabled:text-danger-on-container disabled:shadow-none',
 }
 
 export function Button({
@@ -64,9 +71,9 @@ export function Button({
       {...props}
     >
       {loading ? (
-        <Loader2 aria-hidden="true" className="size-5 animate-spin" />
+        <Loader2 aria-hidden="true" className="size-[18px] animate-spin" />
       ) : Icon ? (
-        <Icon aria-hidden="true" className="size-5 shrink-0" />
+        <Icon aria-hidden="true" className="size-[18px] shrink-0" />
       ) : null}
       {children}
     </button>
@@ -93,7 +100,7 @@ export function ButtonLink({
       )}
       {...props}
     >
-      {Icon ? <Icon aria-hidden="true" className="size-5 shrink-0" /> : null}
+      {Icon ? <Icon aria-hidden="true" className="size-[18px] shrink-0" /> : null}
       {children}
     </Link>
   )
@@ -106,7 +113,7 @@ export function IconButton({ label, icon: Icon, className, ...props }) {
       aria-label={label}
       title={label}
       className={cx(
-        'grid size-11 shrink-0 place-items-center rounded-lg border border-control bg-surface text-ink transition-colors hover:border-brand hover:bg-canvas hover:text-brand active:bg-line disabled:opacity-50',
+        'grid size-11 shrink-0 place-items-center rounded-[10px] border border-control bg-surface text-ink shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:border-brand hover:bg-brand-container/35 hover:text-brand hover:shadow-[0_2px_8px_rgba(37,99,235,0.12)] active:bg-brand-container/60 disabled:cursor-not-allowed disabled:border-line disabled:bg-surface-subtle disabled:text-muted disabled:shadow-none',
         className,
       )}
       {...props}
@@ -239,7 +246,7 @@ export function SectionTitle({ children, action }) {
   )
 }
 
-export function StatCard({ label, value, icon: Icon, tone = 'brand', hint }) {
+export function StatCard({ label, value, icon: Icon, tone = 'brand', hint, format = 'number' }) {
   const tones = {
     brand: 'bg-brand-container text-brand-on-container',
     success: 'bg-success-container text-success-on-container',
@@ -256,7 +263,9 @@ export function StatCard({ label, value, icon: Icon, tone = 'brand', hint }) {
           </span>
         ) : null}
       </div>
-      <p className="mt-3 text-2xl font-bold tracking-tight text-ink sm:text-3xl">{value}</p>
+      <p className="mt-3 text-2xl font-bold tracking-tight tabular-nums text-ink sm:text-3xl">
+        {typeof value === 'number' ? <AnimatedNumber value={value} format={format} /> : value}
+      </p>
       {hint ? <p className="mt-1 text-sm text-muted">{hint}</p> : null}
     </Card>
   )
@@ -411,27 +420,41 @@ export function SearchBar({ value, onChange, placeholder = 'Cari…', className 
 }
 
 export function SegmentedTabs({ tabs, value, onChange, label = 'Pilih bagian' }) {
+  const indicatorId = useId()
   return (
     <div role="group" aria-label={label} className="flex gap-1 rounded-xl border border-control bg-canvas p-1">
-      {tabs.map((tab) => (
-        <button
-          key={tab.value}
-          type="button"
-          aria-pressed={value === tab.value}
-          onClick={() => onChange(tab.value)}
-          className={cx(
-            'min-h-11 flex-1 rounded-lg px-3 text-sm font-semibold transition-colors active:bg-surface',
-            value === tab.value
-              ? 'bg-surface text-brand shadow-card'
-              : 'text-muted hover:bg-surface/60 hover:text-ink',
-          )}
-        >
-          {tab.label}
-        </button>
-      ))}
+      {tabs.map((tab) => {
+        const active = value === tab.value
+        return (
+          <motion.button
+            key={tab.value}
+            type="button"
+            aria-pressed={active}
+            whileTap={{ scale: 0.98 }}
+            onClick={() => onChange(tab.value)}
+            className={cx(
+              'relative min-h-11 flex-1 rounded-lg px-3 text-sm font-semibold transition-colors',
+              active ? 'text-brand' : 'text-muted hover:text-ink',
+            )}
+          >
+            {active ? (
+              <motion.span
+                layoutId={indicatorId}
+                className="absolute inset-0 rounded-lg bg-surface shadow-card"
+                transition={spring}
+              />
+            ) : null}
+            <span className="relative z-10">{tab.label}</span>
+          </motion.button>
+        )
+      })}
     </div>
   )
 }
+
+const emptySubscribe = () => () => {}
+const getClientSnapshot = () => true
+const getServerSnapshot = () => false
 
 export function Modal({ open, onClose, title, children, footer, dismissible = true }) {
   const titleId = useId()
@@ -439,6 +462,9 @@ export function Modal({ open, onClose, title, children, footer, dismissible = tr
   const restoreRef = useRef(null)
   const onCloseRef = useRef(onClose)
   const dismissibleRef = useRef(dismissible)
+
+  // Portal hanya dirender di klien; snapshot server `false` menjaga hidrasi aman.
+  const mounted = useSyncExternalStore(emptySubscribe, getClientSnapshot, getServerSnapshot)
 
   useEffect(() => {
     onCloseRef.current = onClose
@@ -449,7 +475,7 @@ export function Modal({ open, onClose, title, children, footer, dismissible = tr
   }, [dismissible])
 
   useEffect(() => {
-    if (!open) return undefined
+    if (!open || !mounted) return undefined
 
     restoreRef.current = document.activeElement
     const dialog = dialogRef.current
@@ -463,6 +489,7 @@ export function Modal({ open, onClose, title, children, footer, dismissible = tr
 
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
+    pauseSmoothScroll()
 
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
@@ -494,39 +521,54 @@ export function Modal({ open, onClose, title, children, footer, dismissible = tr
     return () => {
       document.removeEventListener('keydown', handleKeyDown)
       document.body.style.overflow = previousOverflow
+      resumeSmoothScroll()
       restoreRef.current?.focus?.()
     }
-  }, [open])
+  }, [open, mounted])
 
-  if (!open) return null
+  if (!mounted) return null
 
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center p-4">
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-hidden="true"
-        className="modal-backdrop absolute inset-0 bg-ink/50"
-        onClick={dismissible ? () => onCloseRef.current() : undefined}
-      />
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className="modal-panel relative z-10 max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl border border-line bg-surface p-5 shadow-overlay sm:p-6"
-      >
-        <div className="mb-4 flex items-start justify-between gap-4">
-          <h2 id={titleId} className="text-xl font-bold text-ink">{title}</h2>
-          {dismissible ? (
-            <IconButton label="Tutup" icon={X} onClick={() => onCloseRef.current()} />
-          ) : null}
+  return createPortal(
+    <AnimatePresence>
+      {open ? (
+        <div className="fixed inset-0 z-50 grid place-items-center p-4">
+          <motion.button
+            type="button"
+            tabIndex={-1}
+            aria-hidden="true"
+            variants={backdropVariants}
+            initial="hidden"
+            animate="show"
+            exit="exit"
+            className="absolute inset-0 bg-ink/50"
+            onClick={dismissible ? () => onCloseRef.current() : undefined}
+          />
+          <motion.div
+            ref={dialogRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            data-lenis-prevent
+            variants={modalVariants}
+            initial="hidden"
+            animate="show"
+            exit="exit"
+            className="relative z-10 max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl border border-line bg-surface p-5 shadow-overlay sm:p-6"
+          >
+            <div className="mb-4 flex items-start justify-between gap-4">
+              <h2 id={titleId} className="text-xl font-bold text-ink">{title}</h2>
+              {dismissible ? (
+                <IconButton label="Tutup" icon={X} onClick={() => onCloseRef.current()} />
+              ) : null}
+            </div>
+            {children}
+            {footer ? <div className="mt-5 flex flex-wrap justify-end gap-2">{footer}</div> : null}
+          </motion.div>
         </div>
-        {children}
-        {footer ? <div className="mt-5 flex flex-wrap justify-end gap-2">{footer}</div> : null}
-      </div>
-    </div>
+      ) : null}
+    </AnimatePresence>,
+    document.body,
   )
 }
 
@@ -536,12 +578,12 @@ export function Modal({ open, onClose, title, children, footer, dismissible = tr
 
 export function Timeline({ items }) {
   return (
-    <ol className="space-y-0">
+    <motion.ol variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-0">
       {items.map((item, index) => {
         const isLast = index === items.length - 1
         const Icon = item.done ? Check : Circle
         return (
-          <li key={`${item.status}-${index}`} className="relative flex gap-3 pb-5 last:pb-0">
+          <motion.li key={`${item.status}-${index}`} variants={rowVariant} className="relative flex gap-3 pb-5 last:pb-0">
             {!isLast ? (
               <span aria-hidden="true" className="absolute left-[15px] top-8 h-full w-0.5 bg-line" />
             ) : null}
@@ -564,10 +606,10 @@ export function Timeline({ items }) {
               {item.time ? <p className="text-sm text-muted">{formatDateTime(item.time)}</p> : null}
               {item.note ? <p className="mt-0.5 text-sm text-muted">{item.note}</p> : null}
             </div>
-          </li>
+          </motion.li>
         )
       })}
-    </ol>
+    </motion.ol>
   )
 }
 
@@ -592,8 +634,10 @@ export function StatusSteps({ current }) {
         const active = index === currentIndex
         return (
           <li key={status} className="flex min-w-0 flex-col items-center gap-1 text-center">
-            <span
+            <motion.span
               aria-current={active ? 'step' : undefined}
+              animate={{ scale: active ? 1.08 : 1 }}
+              transition={spring}
               className={cx(
                 'grid size-8 place-items-center rounded-full text-xs font-bold',
                 done && 'bg-success text-white',
@@ -602,7 +646,7 @@ export function StatusSteps({ current }) {
               )}
             >
               {done ? <Check aria-hidden="true" className="size-4" /> : index + 1}
-            </span>
+            </motion.span>
             <span
               className={cx(
                 'text-[11px] font-semibold leading-tight sm:text-xs',

@@ -5,6 +5,8 @@ import {
   LayoutDashboard,
   Menu,
   LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Shirt,
   User,
@@ -14,8 +16,17 @@ import {
   X,
 } from 'lucide-react'
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 
 import { useAuth } from '@/lib/auth-context'
+import {
+  backdropVariants,
+  drawerVariants,
+  pageVariants,
+  spring,
+} from '@/lib/motion'
+import { setSidebarCollapsed, useSidebarCollapsed } from '@/lib/sidebar-preference'
+import { pauseSmoothScroll, resumeSmoothScroll } from '@/lib/smooth-scroll'
 import { Button, IconButton } from '@/components/ui'
 
 const ROLE_LABELS = { owner: 'Owner', employee: 'Karyawan', customer: 'Pelanggan' }
@@ -57,36 +68,60 @@ function isActive(pathname, item) {
   return pathname === item.to || pathname.startsWith(`${item.to}/`)
 }
 
+const RAIL_WIDTH = 'w-[68px]'
+
+function NavItem({ item, pathname, scope, rail = false, collapsed = false, onNavigate }) {
+  const active = isActive(pathname, item)
+  const Icon = item.icon
+  const reduceMotion = useReducedMotion()
+  // Kolom ikon selebar rel membuat ikon tidak bergeser saat sidebar menyempit.
+  const iconColumn = rail ? RAIL_WIDTH : 'w-11'
+
+  return (
+    <Link
+      to={item.to}
+      aria-current={active ? 'page' : undefined}
+      onClick={onNavigate}
+      title={collapsed ? item.label : undefined}
+      className={`relative flex h-11 items-center rounded-r-lg text-sm transition-colors ${
+        active
+          ? 'bg-brand-container font-bold text-brand-on-container'
+          : 'font-semibold text-muted hover:bg-canvas hover:text-ink'
+      }`}
+    >
+      {active ? (
+        <motion.span
+          layoutId={`sidebar-active-marker-${scope}`}
+          aria-hidden="true"
+          className="absolute inset-y-1.5 left-0 w-[3px] rounded-r-full bg-brand"
+          transition={reduceMotion ? { duration: 0 } : spring}
+        />
+      ) : null}
+      <span className={`grid shrink-0 place-items-center ${iconColumn}`}>
+        <Icon aria-hidden="true" className={`size-5 ${active ? 'text-brand' : ''}`} />
+      </span>
+      <span className={`min-w-0 flex-1 truncate ${collapsed ? '' : 'pr-3'}`}>{item.label}</span>
+    </Link>
+  )
+}
+
 export function AppShell({ children }) {
   const { profile, logout } = useAuth()
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [mobileMenuRendered, setMobileMenuRendered] = useState(false)
   const menuButtonRef = useRef(null)
   const drawerRef = useRef(null)
-  const closeTimerRef = useRef(null)
   const role = profile?.role ?? 'customer'
   const sideItems = SIDE_NAV[role] ?? SIDE_NAV.customer
+  const [lastPathname, setLastPathname] = useState(pathname)
+  const collapsed = useSidebarCollapsed()
 
-  const openMobileMenu = () => {
-    if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current)
-    setMobileMenuRendered(true)
-    window.requestAnimationFrame(() => setMobileMenuOpen(true))
-  }
-
-  const closeMobileMenu = () => {
+  // Tutup drawer saat navigasi selesai tanpa memicu render berantai di effect.
+  if (lastPathname !== pathname) {
+    setLastPathname(pathname)
     setMobileMenuOpen(false)
-    if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current)
-    closeTimerRef.current = window.setTimeout(() => {
-      setMobileMenuRendered(false)
-      closeTimerRef.current = null
-    }, 180)
   }
-
-  useEffect(() => () => {
-    if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current)
-  }, [])
 
   useEffect(() => {
     if (!mobileMenuOpen) return undefined
@@ -94,6 +129,8 @@ export function AppShell({ children }) {
     const trigger = menuButtonRef.current
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
+    pauseSmoothScroll()
+
     const getFocusable = () =>
       Array.from(
         drawerRef.current?.querySelectorAll(
@@ -106,7 +143,7 @@ export function AppShell({ children }) {
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
         event.preventDefault()
-        closeMobileMenu()
+        setMobileMenuOpen(false)
         return
       }
       if (event.key !== 'Tab') return
@@ -129,18 +166,19 @@ export function AppShell({ children }) {
     return () => {
       document.removeEventListener('keydown', handleKeyDown)
       document.body.style.overflow = previousOverflow
+      resumeSmoothScroll()
       trigger?.focus()
     }
   }, [mobileMenuOpen])
 
   const handleLogout = async () => {
-    closeMobileMenu()
+    setMobileMenuOpen(false)
     await logout()
     navigate({ to: '/login', replace: true })
   }
 
   return (
-    <div className="min-h-screen bg-canvas lg:flex">
+    <div className="min-h-screen bg-canvas">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-brand focus:px-4 focus:py-2 focus:text-white"
@@ -148,57 +186,97 @@ export function AppShell({ children }) {
         Lewati ke konten utama
       </a>
 
-      {/* Sidebar desktop */}
-      <aside className="hidden w-64 shrink-0 border-r border-line bg-surface p-4 lg:flex lg:flex-col">
-        <Link to="/app" className="flex items-center gap-3 rounded-lg px-2 py-2">
-          <span className="grid size-9 place-items-center rounded-lg bg-brand text-white">
-            <WashingMachine aria-hidden="true" className="size-6" />
+      {/* Sidebar desktop: menempel di viewport dan bisa menyempit jadi rel ikon. */}
+      <aside
+        id="app-sidebar"
+        data-lenis-prevent
+        className={`fixed inset-y-0 left-0 z-40 hidden flex-col overflow-y-auto overflow-x-hidden border-r border-line bg-surface transition-[width] duration-200 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none lg:flex ${
+          collapsed ? RAIL_WIDTH : 'w-64'
+        }`}
+      >
+        <Link to="/app" className="flex h-16 shrink-0 items-center border-b border-line">
+          <span className={`grid shrink-0 place-items-center ${RAIL_WIDTH}`}>
+            <span className="grid size-9 place-items-center rounded-lg bg-brand text-white">
+              <WashingMachine aria-hidden="true" className="size-5" />
+            </span>
           </span>
-          <span className="text-lg font-bold leading-tight text-ink">LaundryHub</span>
+          <span className={`min-w-0 flex-1 truncate text-lg font-bold leading-tight text-ink ${collapsed ? '' : 'pr-3'}`}>
+            LaundryHub
+          </span>
         </Link>
 
-        <div className="flex items-center gap-3 rounded-lg border border-line bg-canvas p-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-container text-sm font-bold text-brand-on-container">
-            {getInitials(profile?.full_name)}
+        <div className="flex h-16 shrink-0 items-center border-b border-line">
+          <span className={`grid shrink-0 place-items-center ${RAIL_WIDTH}`}>
+            <span
+              title={collapsed ? `${profile?.full_name ?? ''} - ${ROLE_LABELS[role] ?? role}` : undefined}
+              className="grid size-9 place-items-center rounded-full bg-brand-container text-sm font-bold text-brand-on-container"
+            >
+              {getInitials(profile?.full_name)}
+            </span>
           </span>
-          <span className="min-w-0">
-            <span className="block truncate text-sm font-bold text-ink">{profile?.full_name}</span>
-            <span className="block text-xs text-muted">{ROLE_LABELS[role] ?? role}</span>
+          <span className="min-w-0 flex-1">
+            <span className={`block truncate text-sm font-bold text-ink ${collapsed ? '' : 'pr-3'}`}>
+              {profile?.full_name}
+            </span>
+            <span className={`block truncate text-xs text-muted ${collapsed ? '' : 'pr-3'}`}>
+              {ROLE_LABELS[role] ?? role}
+            </span>
           </span>
         </div>
 
-        <nav aria-label="Navigasi utama" className="mt-6 flex-1 space-y-1">
-          {sideItems.map((item) => {
-            const active = isActive(pathname, item)
-            const Icon = item.icon
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                aria-current={active ? 'page' : undefined}
-                className={`relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-semibold transition-colors active:bg-line ${
-                  active
-                    ? 'bg-brand-container font-bold text-brand-on-container before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-brand'
-                    : 'text-muted hover:bg-canvas hover:text-ink'
-                }`}
-              >
-                <Icon aria-hidden="true" className="size-5 shrink-0" />
-                {item.label}
-              </Link>
-            )
-          })}
+        <nav aria-label="Navigasi utama" className="flex-1 space-y-1 py-3">
+          {sideItems.map((item) => (
+            <NavItem
+              key={item.to}
+              item={item}
+              pathname={pathname}
+              scope="desktop"
+              rail
+              collapsed={collapsed}
+            />
+          ))}
         </nav>
 
-        <div className="border-t border-line pt-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-muted">Sesi aktif</span>
-            <IconButton label="Keluar" icon={LogOut} onClick={handleLogout} />
-          </div>
+        <div className="shrink-0 border-t border-line py-1">
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed(!collapsed)}
+            aria-expanded={!collapsed}
+            aria-controls="app-sidebar"
+            title={collapsed ? 'Tampilkan menu' : undefined}
+            className="flex h-11 w-full items-center text-sm font-semibold text-muted transition-colors hover:bg-canvas hover:text-ink"
+          >
+            <span className={`grid shrink-0 place-items-center ${RAIL_WIDTH}`}>
+              {collapsed ? (
+                <PanelLeftOpen aria-hidden="true" className="size-5" />
+              ) : (
+                <PanelLeftClose aria-hidden="true" className="size-5" />
+              )}
+            </span>
+            <span className={`min-w-0 flex-1 truncate text-left ${collapsed ? '' : 'pr-3'}`}>
+              {collapsed ? 'Tampilkan menu' : 'Sembunyikan menu'}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={handleLogout}
+            title={collapsed ? 'Keluar' : undefined}
+            className="flex h-11 w-full items-center text-sm font-semibold text-muted transition-colors hover:bg-canvas hover:text-ink"
+          >
+            <span className={`grid shrink-0 place-items-center ${RAIL_WIDTH}`}>
+              <LogOut aria-hidden="true" className="size-5" />
+            </span>
+            <span className={`min-w-0 flex-1 truncate text-left ${collapsed ? '' : 'pr-3'}`}>Keluar</span>
+          </button>
         </div>
       </aside>
 
       {/* Mobile and tablet top bar */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div
+        className={`flex min-h-screen min-w-0 flex-1 flex-col transition-[padding] duration-200 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none ${
+          collapsed ? 'lg:pl-[68px]' : 'lg:pl-64'
+        }`}
+      >
         <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 sm:px-6 lg:hidden">
           <Link to="/app" className="flex min-w-0 items-center gap-2">
             <span className="grid size-9 place-items-center rounded-lg bg-brand text-white">
@@ -217,7 +295,7 @@ export function AppShell({ children }) {
               icon={mobileMenuOpen ? X : Menu}
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-navigation"
-              onClick={mobileMenuOpen ? closeMobileMenu : openMobileMenu}
+              onClick={() => setMobileMenuOpen((open) => !open)}
             >
               Menu
             </Button>
@@ -225,61 +303,67 @@ export function AppShell({ children }) {
         </header>
 
         <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-4 pb-10 pt-5 sm:px-6 sm:pt-8">
-          {children}
+          <motion.div
+            key={pathname}
+            variants={pageVariants}
+            initial="initial"
+            animate="animate"
+          >
+            {children}
+          </motion.div>
         </main>
       </div>
 
-      {mobileMenuRendered ? (
-        <>
-          <button
-            type="button"
-            aria-label="Tutup menu"
-            className={`mobile-menu-backdrop fixed inset-0 z-40 bg-ink/40 lg:hidden ${mobileMenuOpen ? 'is-open' : ''}`}
-            onClick={closeMobileMenu}
-          />
-          <aside
-            ref={drawerRef}
-            id="mobile-navigation"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Navigasi utama"
-            className={`mobile-menu-drawer fixed inset-y-0 left-0 z-50 flex w-[min(20rem,calc(100vw-3rem))] flex-col border-r border-line bg-surface p-4 shadow-overlay lg:hidden ${mobileMenuOpen ? 'is-open' : ''}`}
-          >
-            <div className="flex items-center justify-between gap-3 border-b border-line pb-4">
-              <div className="min-w-0">
-                <p className="truncate font-bold text-ink">{profile?.full_name}</p>
-                <p className="text-sm text-muted">{ROLE_LABELS[role] ?? role}</p>
+      <AnimatePresence>
+        {mobileMenuOpen ? (
+          <>
+            <motion.button
+              type="button"
+              aria-label="Tutup menu"
+              variants={backdropVariants}
+              initial="hidden"
+              animate="show"
+              exit="exit"
+              className="fixed inset-0 z-40 bg-ink/40 backdrop-blur-[2px] lg:hidden"
+              onClick={() => setMobileMenuOpen(false)}
+            />
+            <motion.aside
+              ref={drawerRef}
+              id="mobile-navigation"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Navigasi utama"
+              variants={drawerVariants}
+              initial="hidden"
+              animate="show"
+              exit="exit"
+              className="fixed inset-y-0 left-0 z-50 flex w-[min(20rem,calc(100vw-3rem))] flex-col border-r border-line bg-surface p-4 shadow-overlay lg:hidden"
+            >
+              <div className="flex items-center justify-between gap-3 border-b border-line pb-4">
+                <div className="min-w-0">
+                  <p className="truncate font-bold text-ink">{profile?.full_name}</p>
+                  <p className="text-sm text-muted">{ROLE_LABELS[role] ?? role}</p>
+                </div>
+                <IconButton label="Tutup menu" icon={X} onClick={() => setMobileMenuOpen(false)} />
               </div>
-              <IconButton label="Tutup menu" icon={X} onClick={closeMobileMenu} />
-            </div>
-            <nav className="mt-4 flex-1 space-y-1" aria-label="Navigasi halaman">
-              {sideItems.map((item) => {
-                const active = isActive(pathname, item)
-                const Icon = item.icon
-                return (
-                  <Link
+              <nav data-lenis-prevent className="mt-4 flex-1 space-y-1 overflow-y-auto" aria-label="Navigasi halaman">
+                {sideItems.map((item) => (
+                  <NavItem
                     key={item.to}
-                    to={item.to}
-                    aria-current={active ? 'page' : undefined}
-                    onClick={closeMobileMenu}
-                    className={`relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-semibold transition-colors active:bg-line ${
-                      active
-                        ? 'bg-brand-container font-bold text-brand-on-container before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-brand'
-                        : 'text-muted hover:bg-canvas hover:text-ink'
-                    }`}
-                  >
-                    <Icon aria-hidden="true" className="size-5 shrink-0" />
-                    {item.label}
-                  </Link>
-                )
-              })}
-            </nav>
-            <Button variant="secondary" fullWidth icon={LogOut} onClick={handleLogout}>
-              Keluar
-            </Button>
-          </aside>
-        </>
-      ) : null}
+                    item={item}
+                    pathname={pathname}
+                    scope="mobile"
+                    onNavigate={() => setMobileMenuOpen(false)}
+                  />
+                ))}
+              </nav>
+              <Button variant="secondary" fullWidth icon={LogOut} onClick={handleLogout}>
+                Keluar
+              </Button>
+            </motion.aside>
+          </>
+        ) : null}
+      </AnimatePresence>
     </div>
   )
 }

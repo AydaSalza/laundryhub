@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { useMutation } from '@tanstack/react-query'
+import { motion } from 'framer-motion'
 import { Save, User } from 'lucide-react'
 
 import { updateMyProfile } from '@/lib/api'
@@ -8,6 +9,7 @@ import { useAuth } from '@/lib/auth-context'
 import { formatDate } from '@/lib/format'
 import { useToast } from '@/lib/toast-context'
 import { errorMessage } from '@/lib/error-message'
+import { fadeUp, stagger } from '@/lib/motion'
 import { Badge, Button, Card, Field, Input, KeyValue, PageHeader, SectionTitle } from '@/components/ui'
 
 const ROLE_LABELS = { owner: 'Owner', employee: 'Karyawan', customer: 'Pelanggan' }
@@ -57,7 +59,13 @@ export function ProfilePage() {
     <>
       <PageHeader title="Profil" subtitle="Perbarui data kontak Anda." />
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <motion.div
+        variants={stagger(0.06)}
+        initial="hidden"
+        animate="show"
+        className="grid gap-6 lg:grid-cols-2"
+      >
+        <motion.div variants={fadeUp} whileHover={{ y: -2 }} transition={{ duration: 0.18 }}>
         <Card className="p-5 sm:p-6">
           <SectionTitle>Data diri</SectionTitle>
           <div className="mb-5 flex items-center gap-3 rounded-lg bg-canvas p-3">
@@ -99,7 +107,9 @@ export function ProfilePage() {
             </Button>
           </form>
         </Card>
+        </motion.div>
 
+        <motion.div variants={fadeUp} whileHover={{ y: -2 }} transition={{ duration: 0.18 }}>
         <Card className="p-5 sm:p-6">
           <SectionTitle>Informasi akun</SectionTitle>
           <dl>
@@ -112,7 +122,8 @@ export function ProfilePage() {
             Peran akun ditetapkan oleh administrator dan tidak dapat diubah sendiri.
           </p>
         </Card>
-      </div>
+        </motion.div>
+      </motion.div>
     </>
   )
 }

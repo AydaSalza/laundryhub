@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { motion } from 'framer-motion'
 import { Check, Copy, Mail, Phone, Plus, Search, ShieldCheck, UserRoundPlus } from 'lucide-react'
 
 import { createEmployeeByOwner, listStaff } from '@/lib/api'
 import { formatDate } from '@/lib/format'
 import { errorMessage } from '@/lib/error-message'
 import { useToast } from '@/lib/toast-context'
+import { cardVariant, rowVariant, stagger } from '@/lib/motion'
 import {
   Badge,
   Button,
@@ -281,9 +283,9 @@ function StaffSection({ title, count, people, showEmpty = false }) {
                     <TableHeader>Bergabung</TableHeader>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-line">
+                <motion.tbody variants={stagger(0.04)} initial="hidden" animate="show" className="divide-y divide-line">
                   {people.map((person) => (
-                    <tr key={person.id} className="transition-colors hover:bg-canvas/70">
+                    <motion.tr key={person.id} variants={rowVariant} className="transition-colors hover:bg-canvas/70">
                       <td className="px-4 py-3.5">
                         <div className="flex items-center gap-3">
                           <Avatar name={person.full_name} />
@@ -295,17 +297,23 @@ function StaffSection({ title, count, people, showEmpty = false }) {
                       <td className="px-4 py-3.5"><Badge size="compact" tone={person.role === 'owner' ? 'brand' : 'neutral'}>{person.role === 'owner' ? 'Owner' : 'Karyawan'}</Badge></td>
                       <td className="px-4 py-3.5"><Badge size="compact" tone={person.isActive ? 'success' : 'neutral'}>{person.isActive ? 'Aktif' : 'Nonaktif'}</Badge></td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-sm text-muted">{formatDate(person.created_at)}</td>
-                    </tr>
+                    </motion.tr>
                   ))}
-                </tbody>
+                </motion.tbody>
               </table>
             </div>
           </div>
 
-          <ul aria-label={`Daftar ${title.toLocaleLowerCase('id')}`} className="grid gap-3 sm:grid-cols-2 md:hidden">
+          <motion.ul
+            aria-label={`Daftar ${title.toLocaleLowerCase('id')}`}
+            variants={stagger(0.04)}
+            initial="hidden"
+            animate="show"
+            className="grid gap-3 sm:grid-cols-2 md:hidden"
+          >
             {people.map((person) => (
-              <li key={person.id}>
-                <Card className="p-4">
+              <motion.li key={person.id} variants={cardVariant} whileHover={{ y: -3 }} transition={{ duration: 0.18 }}>
+                <Card className="h-full p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-3">
                       <Avatar name={person.full_name} />
@@ -321,9 +329,9 @@ function StaffSection({ title, count, people, showEmpty = false }) {
                     <span>Bergabung {formatDate(person.created_at)}</span>
                   </div>
                 </Card>
-              </li>
+              </motion.li>
             ))}
-          </ul>
+          </motion.ul>
         </>
       )}
     </section>

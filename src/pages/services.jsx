@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { motion } from 'framer-motion'
 import { Info, Pencil, Plus, Shirt } from 'lucide-react'
 
 import { createService, listAllServices, updateService } from '@/lib/api'
@@ -8,6 +9,7 @@ import { SERVICE_UNITS } from '@/lib/constants'
 import { formatRupiah } from '@/lib/money'
 import { useToast } from '@/lib/toast-context'
 import { errorMessage } from '@/lib/error-message'
+import { cardVariant, rowVariant, stagger } from '@/lib/motion'
 import {
   Badge,
   Button,
@@ -134,25 +136,31 @@ export function ServicesPage() {
                     <TableHeader className="text-right">Aksi</TableHeader>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-line">
+                <motion.tbody variants={stagger(0.04)} initial="hidden" animate="show" className="divide-y divide-line">
                   {services.map((service) => (
-                    <tr key={service.id} className="transition-colors hover:bg-canvas/70">
+                    <motion.tr key={service.id} variants={rowVariant} className="transition-colors hover:bg-canvas/70">
                       <td className="px-4 py-3.5 font-semibold text-ink">{service.name}</td>
                       <td className="max-w-sm px-4 py-3.5 text-sm text-muted">{service.description || 'Belum ada keterangan layanan.'}</td>
                       <td className="px-4 py-3.5 text-sm text-ink">{service.unit}</td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-right font-semibold tabular-nums text-ink">{formatRupiah(service.price)}</td>
                       <td className="px-4 py-3.5"><Badge size="compact" tone={service.isActive ? 'success' : 'neutral'}>{service.isActive ? 'Aktif' : 'Nonaktif'}</Badge></td>
                       <td className="px-4 py-3.5 text-right"><Button variant="ghost" icon={Pencil} onClick={() => openEdit(service)}>Ubah</Button></td>
-                    </tr>
+                    </motion.tr>
                   ))}
-                </tbody>
+                </motion.tbody>
               </table>
             </div>
           </div>
 
-          <ul aria-label="Daftar layanan" className="grid gap-3 sm:grid-cols-2 md:hidden">
+          <motion.ul
+            aria-label="Daftar layanan"
+            variants={stagger(0.045)}
+            initial="hidden"
+            animate="show"
+            className="grid gap-3 sm:grid-cols-2 md:hidden"
+          >
             {services.map((service) => (
-              <li key={service.id}>
+              <motion.li key={service.id} variants={cardVariant} whileHover={{ y: -3 }} transition={{ duration: 0.18 }}>
                 <Card className="flex h-full flex-col p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
@@ -169,9 +177,9 @@ export function ServicesPage() {
                     <Button variant="secondary" icon={Pencil} onClick={() => openEdit(service)}>Ubah</Button>
                   </div>
                 </Card>
-              </li>
+              </motion.li>
             ))}
-          </ul>
+          </motion.ul>
         </div>
       )}
 

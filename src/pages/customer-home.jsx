@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
+import { motion } from 'framer-motion'
 import { ClipboardList, Shirt } from 'lucide-react'
 
 import { getCustomerHomeSummary } from '@/lib/api'
@@ -7,6 +8,7 @@ import { listServices } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
 import { formatDateTime } from '@/lib/format'
 import { formatRupiah } from '@/lib/money'
+import { cardVariant, fadeUp, stagger } from '@/lib/motion'
 import {
   ButtonLink,
   Card,
@@ -62,6 +64,7 @@ export function CustomerHome() {
             description="Silakan serahkan pakaian Anda ke karyawan di lokasi laundry untuk membuat pesanan."
           />
         ) : (
+          <motion.div variants={fadeUp} initial="hidden" animate="show" whileHover={{ y: -3 }} transition={{ duration: 0.2 }}>
           <Card className="p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
@@ -97,6 +100,7 @@ export function CustomerHome() {
               </Link>
             </div>
           </Card>
+          </motion.div>
         )}
       </section>
 
@@ -113,24 +117,31 @@ export function CustomerHome() {
             description="Owner belum menambahkan layanan laundry."
           />
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <motion.div
+            variants={stagger(0.045)}
+            initial="hidden"
+            animate="show"
+            className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+          >
             {servicesQuery.data.map((service) => (
-              <Card key={service.id} className="p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <h3 className="text-base font-bold text-ink">{service.name}</h3>
-                  <span className="rounded-full bg-canvas px-2.5 py-1 text-xs font-bold text-muted">
-                    /{service.unit}
-                  </span>
-                </div>
-                <p className="mt-3 text-2xl font-bold text-brand">
-                  {formatRupiah(service.price)}
-                </p>
-                <p className="mt-1 text-sm text-muted">
-                  per {service.unit} · {service.description || 'Tanpa keterangan'}
-                </p>
-              </Card>
+              <motion.div key={service.id} variants={cardVariant} whileHover={{ y: -3 }} transition={{ duration: 0.18 }}>
+                <Card className="h-full p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <h3 className="text-base font-bold text-ink">{service.name}</h3>
+                    <span className="rounded-full bg-canvas px-2.5 py-1 text-xs font-bold text-muted">
+                      /{service.unit}
+                    </span>
+                  </div>
+                  <p className="mt-3 text-2xl font-bold text-brand">
+                    {formatRupiah(service.price)}
+                  </p>
+                  <p className="mt-1 text-sm text-muted">
+                    per {service.unit} · {service.description || 'Tanpa keterangan'}
+                  </p>
+                </Card>
+              </motion.div>
             ))}
-          </div>
+          </motion.div>
         )}
       </section>
     </>

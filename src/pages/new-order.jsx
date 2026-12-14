@@ -2,11 +2,13 @@ import { useState } from 'react'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
+import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowLeft, ArrowRight, CheckCircle2, Plus, Save, Trash2, UserPlus } from 'lucide-react'
 
 import { createOrder, listCustomers, listServices } from '@/lib/api'
 import { formatDateTime, fromDateTimeLocalValue } from '@/lib/format'
 import { formatRupiah, roundMoney } from '@/lib/money'
+import { spring, stepVariants } from '@/lib/motion'
 import { useToast } from '@/lib/toast-context'
 import { errorMessage } from '@/lib/error-message'
 import {
@@ -142,14 +144,16 @@ export function NewOrder() {
       <ol className="mb-6 grid grid-cols-3 gap-2" aria-label="Langkah pembuatan pesanan">
         {STEPS.map((label, index) => (
           <li key={label} className="flex flex-col items-center gap-1 text-center">
-            <span
+            <motion.span
               aria-current={index === step ? 'step' : undefined}
+              animate={{ scale: index === step ? 1.08 : 1 }}
+              transition={spring}
               className={`grid size-8 place-items-center rounded-full text-sm font-bold ${
                 index <= step ? 'bg-brand text-white' : 'bg-canvas text-muted'
               }`}
             >
               {index + 1}
-            </span>
+            </motion.span>
             <span className={`text-xs font-semibold ${index <= step ? 'text-ink' : 'text-muted'}`}>
               {label}
             </span>
@@ -159,8 +163,15 @@ export function NewOrder() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
+          <AnimatePresence mode="wait" initial={false}>
           {step === 0 ? (
-            <div key="customer" className="order-step-panel">
+            <motion.div
+              key="customer"
+              variants={stepVariants}
+              initial="hidden"
+              animate="show"
+              exit="exit"
+            >
             <Card className="p-5">
               <SectionTitle>Pilih pelanggan</SectionTitle>
               {customersQuery.isLoading ? (
@@ -205,11 +216,17 @@ export function NewOrder() {
                 </Link>
               </div>
             </Card>
-            </div>
+            </motion.div>
           ) : null}
 
           {step === 1 ? (
-            <div key="services" className="order-step-panel">
+            <motion.div
+              key="services"
+              variants={stepVariants}
+              initial="hidden"
+              animate="show"
+              exit="exit"
+            >
             <Card className="p-5">
               <SectionTitle>Tambah layanan</SectionTitle>
               {servicesQuery.isLoading ? (
@@ -266,9 +283,18 @@ export function NewOrder() {
                     Belum ada layanan ditambahkan.
                   </p>
                 ) : (
-                  <ul className="divide-y divide-line rounded-lg border border-line">
+                  <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line">
+                    <AnimatePresence initial={false}>
                     {items.map((item, index) => (
-                      <li key={`${item.serviceId}-${index}`} className="flex flex-wrap items-center justify-between gap-2 p-3">
+                      <motion.li
+                        key={item.serviceId}
+                        layout
+                        initial={{ opacity: 0, y: -6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, height: 0, paddingTop: 0, paddingBottom: 0 }}
+                        transition={{ duration: 0.18 }}
+                        className="flex flex-wrap items-center justify-between gap-2 p-3"
+                      >
                         <div>
                           <p className="font-semibold text-ink">{item.serviceName}</p>
                           <p className="text-sm text-muted">
@@ -284,8 +310,9 @@ export function NewOrder() {
                             onClick={() => setItems((current) => current.filter((_, i) => i !== index))}
                           />
                         </div>
-                      </li>
+                      </motion.li>
                     ))}
+                    </AnimatePresence>
                   </ul>
                 )}
                 {stepError ? <p role="alert" className="mt-2 text-sm font-medium text-danger">{stepError}</p> : null}
@@ -312,11 +339,17 @@ export function NewOrder() {
                 </Field>
               </div>
             </Card>
-            </div>
+            </motion.div>
           ) : null}
 
           {step === 2 ? (
-            <div key="confirmation" className="order-step-panel">
+            <motion.div
+              key="confirmation"
+              variants={stepVariants}
+              initial="hidden"
+              animate="show"
+              exit="exit"
+            >
             <Card className="p-5">
               <SectionTitle>Periksa pesanan</SectionTitle>
               <dl>
@@ -352,8 +385,9 @@ export function NewOrder() {
                 <p className="mt-4 rounded-lg bg-canvas p-3 text-sm text-muted">Catatan: {notes}</p>
               ) : null}
             </Card>
-            </div>
+            </motion.div>
           ) : null}
+          </AnimatePresence>
 
           <div className="flex items-center justify-between gap-3">
             <Button

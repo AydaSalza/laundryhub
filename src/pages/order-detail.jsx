@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from '@tanstack/react-router'
+import { AnimatePresence, motion } from 'framer-motion'
 import { CheckCircle2, CreditCard, Plus, Save, Trash2, Truck } from 'lucide-react'
 
 import {
@@ -141,17 +142,27 @@ export function OrderDetail({ orderId }) {
             ]}
           />
           <div className="mt-6">
-            {tab === 'detail' ? (
-              <StaffDetailTab
-                key={`${order.id}-${order.updatedAt}`}
-                order={order}
-                refresh={refresh}
-              />
-            ) : tab === 'status' ? (
-              <HistoryTab order={order} />
-            ) : (
-              <PaymentTab order={order} refresh={refresh} isStaff />
-            )}
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={tab}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.2 }}
+              >
+                {tab === 'detail' ? (
+                  <StaffDetailTab
+                    key={`${order.id}-${order.updatedAt}`}
+                    order={order}
+                    refresh={refresh}
+                  />
+                ) : tab === 'status' ? (
+                  <HistoryTab order={order} />
+                ) : (
+                  <PaymentTab order={order} refresh={refresh} isStaff />
+                )}
+              </motion.div>
+            </AnimatePresence>
           </div>
         </>
       ) : (

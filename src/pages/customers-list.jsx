@@ -1,10 +1,12 @@
 import { useState } from 'react'
 
 import { useQuery } from '@tanstack/react-query'
+import { motion } from 'framer-motion'
 import { Phone, Plus, Users } from 'lucide-react'
 
 import { listCustomers } from '@/lib/api'
 import { formatDate } from '@/lib/format'
+import { cardVariant, stagger } from '@/lib/motion'
 import {
   ButtonLink,
   Card,
@@ -68,25 +70,32 @@ export function CustomersList() {
           }
         />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <motion.div
+          variants={stagger(0.045)}
+          initial="hidden"
+          animate="show"
+          className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+        >
           {customers.map((customer) => (
-            <Card key={customer.id} className="p-4">
-              <div className="flex items-start gap-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-container font-bold text-brand-on-container">
-                  {customer.full_name.charAt(0).toUpperCase()}
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate font-bold text-ink">{customer.full_name}</p>
-                  <p className="flex items-center gap-1 text-sm text-muted">
-                    <Phone aria-hidden="true" className="size-4" />
-                    {customer.phone || 'Tanpa telepon'}
-                  </p>
-                  <p className="mt-1 text-xs text-muted">Bergabung {formatDate(customer.created_at)}</p>
+            <motion.div key={customer.id} variants={cardVariant} whileHover={{ y: -3 }} transition={{ duration: 0.18 }}>
+              <Card className="h-full p-4">
+                <div className="flex items-start gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-container font-bold text-brand-on-container">
+                    {customer.full_name.charAt(0).toUpperCase()}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate font-bold text-ink">{customer.full_name}</p>
+                    <p className="flex items-center gap-1 text-sm text-muted">
+                      <Phone aria-hidden="true" className="size-4" />
+                      {customer.phone || 'Tanpa telepon'}
+                    </p>
+                    <p className="mt-1 text-xs text-muted">Bergabung {formatDate(customer.created_at)}</p>
+                  </div>
                 </div>
-              </div>
-            </Card>
+              </Card>
+            </motion.div>
           ))}
-        </div>
+        </motion.div>
       )}
     </>
   )
