@@ -9,6 +9,11 @@ import {
 } from '@/lib/server/authz.server'
 import { throwRpcError } from '@/lib/server/rpc.server'
 import { fetchAllRows } from '@/lib/server/query-pagination.server'
+import {
+  clampPageSize,
+  MAX_RPC_LIMIT,
+  pageOffset,
+} from '@/lib/pagination'
 import { ORDER_STATUSES } from '@/lib/constants'
 import { roundMoney, toNumber } from '@/lib/money'
 
@@ -47,14 +52,20 @@ async function loadProfiles(supabase, orders) {
     .select('id, full_name, role')
     .in('id', ids)
 
-  if (error) return new Map()
+  throwIfError(error, 'Gagal memuat profil terkait pesanan', 500)
 
   return new Map(data.map((profile) => [profile.id, profile]))
 }
 
 /** Terima ISO datetime atau tanggal YYYY-MM-DD (dari input date di browser). */
 const dateInput = z.string().refine(
-  (value) => /^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isNaN(Date.parse(value)),
+  (value) => {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      const date = new Date(`${value}T00:00:00.000Z`)
+      return date.toISOString().slice(0, 10) === value
+    }
+    return /^\d{4}-\d{2}-\d{2}T/.test(value) && !Number.isNaN(Date.parse(value))
+  },
   'Format tanggal tidak valid',
 )
 
@@ -75,7 +86,7 @@ const orderFilters = z
     fromDate: dateInput.optional(),
     toDate: dateInput.optional(),
     search: z.string().max(100).optional(),
-    page: z.number().int().min(1).optional(),
+    page: z.number().int().min(1).max(12501).optional(),
     pageSize: z.number().int().min(1).max(50).optional(),
   })
   .optional()
@@ -113,26 +124,55 @@ export const listOrders = createServerFn({ method: 'GET' })
 
     const isPaginated = filters.page !== undefined
     const page = filters.page ?? 1
-    const pageSize = filters.pageSize ?? 8
+    const pageSize = clampPageSize(filters.pageSize)
     const term = filters.search?.trim() || null
 
-    const { data: result, error } = await supabase.rpc('search_orders_page', {
+    const baseParams = {
       p_status: filters.status ?? null,
       p_status_group: filters.statusGroup ?? null,
       p_customer_id: filters.customerId ?? null,
       p_from_ts: filters.fromDate ? normalizeDate(filters.fromDate) : null,
       p_to_ts: filters.toDate ? normalizeDate(filters.toDate, true) : null,
       p_search: term,
-      p_limit: isPaginated ? pageSize : null,
-      p_offset: isPaginated ? (page - 1) * pageSize : 0,
-    })
+    }
 
-    throwRpcError(error, 'Gagal memuat pesanan')
+    if (isPaginated) {
+      const { data: result, error } = await supabase.rpc('search_orders_page', {
+        ...baseParams,
+        p_limit: pageSize,
+        p_offset: pageOffset(page, pageSize),
+      })
 
-    const items = (result?.items ?? []).map(normalizePagedOrder)
-    const total = toNumber(result?.total, items.length)
+      throwRpcError(error, 'Gagal memuat pesanan')
 
-    return isPaginated ? { items, total, page, pageSize } : items
+      const items = (result?.items ?? []).map(normalizePagedOrder)
+      const total = toNumber(result?.total, items.length)
+
+      return { items, total, page, pageSize }
+    }
+
+    // Mode non-paginated menjaga kontrak "kembalikan semua order", tetapi
+    // mengambilnya per batch agar tidak ada satu query raksasa.
+    const items = []
+    let total = 0
+
+    for (let offset = 0; ; offset += MAX_RPC_LIMIT) {
+      const { data: result, error } = await supabase.rpc('search_orders_page', {
+        ...baseParams,
+        p_limit: MAX_RPC_LIMIT,
+        p_offset: offset,
+      })
+
+      throwRpcError(error, 'Gagal memuat pesanan')
+
+      const batch = result?.items ?? []
+      total = toNumber(result?.total, total)
+      items.push(...batch)
+
+      if (batch.length < MAX_RPC_LIMIT || items.length >= total) break
+    }
+
+    return items.map(normalizePagedOrder)
   },
 )
 
@@ -370,10 +410,11 @@ export const createOrder = createServerFn({ method: 'POST' })
         .array(
           z.object({
             serviceId: z.uuid(),
-            quantity: z.number().positive().max(100000),
+            quantity: z.number().positive().max(100000).multipleOf(0.01),
           }),
         )
-        .min(1),
+        .min(1)
+        .max(50),
       estimatedCompletedAt: z.string().datetime().nullable().optional(),
       notes: z.string().max(1000).nullable().optional(),
     }),
@@ -426,10 +467,11 @@ export const updateOrderDetails = createServerFn({ method: 'POST' })
         .array(
           z.object({
             serviceId: z.uuid(),
-            quantity: z.number().positive().max(100000),
+            quantity: z.number().positive().max(100000).multipleOf(0.01),
           }),
         )
         .min(1)
+        .max(50)
         .optional(),
     }),
   )

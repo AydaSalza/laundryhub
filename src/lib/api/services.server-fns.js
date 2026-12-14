@@ -64,7 +64,7 @@ export const createService = createServerFn({ method: 'POST' })
       name: z.string().trim().min(2).max(150),
       description: z.string().trim().max(1000).nullable().optional(),
       unit: z.enum(SERVICE_UNITS),
-      price: z.number().positive(),
+      price: z.number().positive().max(9999999999.99).multipleOf(0.01),
       isActive: z.boolean().default(true),
     }),
   )
@@ -94,7 +94,7 @@ export const updateService = createServerFn({ method: 'POST' })
       name: z.string().trim().min(2).max(150).optional(),
       description: z.string().trim().max(1000).nullable().optional(),
       unit: z.enum(SERVICE_UNITS).optional(),
-      price: z.number().positive().optional(),
+      price: z.number().positive().max(9999999999.99).multipleOf(0.01).optional(),
       isActive: z.boolean().optional(),
     }),
   )

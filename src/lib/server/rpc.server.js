@@ -1,6 +1,7 @@
 import '@tanstack/react-start/server-only'
 
 import { ApiError } from './authz.server.js'
+import { resolveErrorStatus } from './rpc-error-status.js'
 
 const KNOWN_ERRORS = [
   ['Akses ditolak', 403],
@@ -23,6 +24,9 @@ export function throwRpcError(error, fallback) {
 
   const message = error.message ?? ''
   const match = KNOWN_ERRORS.find(([needle]) => message.includes(needle))
+  const status = match?.[1] ?? resolveErrorStatus(error.code) ?? 500
 
-  throw new ApiError(match ? message : fallback, match?.[1] ?? 400)
+  // Hanya pesan bisnis yang dikenal yang diteruskan; detail SQL internal
+  // tetap diganti dengan pesan fallback yang aman.
+  throw new ApiError(match ? message : fallback, status)
 }

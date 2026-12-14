@@ -1,5 +1,6 @@
 import '@tanstack/react-start/server-only'
 
+import { hasAllowedRole } from '../../lib/authz-policy.js'
 import { getSupabaseServerClient } from '../../../lib/supabase-server.js'
 
 /** Error yang aman dikirim ke frontend (tanpa detail query/internal). */
@@ -54,14 +55,14 @@ export async function requireUser() {
 export async function requireRole(...allowedRoles) {
   const session = await requireUser()
 
-  if (!allowedRoles.includes(session.profile.role)) {
+  if (!hasAllowedRole(session.profile.role, allowedRoles)) {
     throw new ApiError('Akses ditolak untuk peran Anda', 403)
   }
 
   return session
 }
 
-export function throwIfError(error, message = 'Operasi database gagal') {
+export function throwIfError(error, message = 'Operasi database gagal', status = 400) {
   if (!error) return
-  throw new ApiError(message, 400)
+  throw new ApiError(message, status)
 }

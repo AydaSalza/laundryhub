@@ -8,7 +8,9 @@ export function toNumber(value, fallback = 0) {
 }
 
 export function roundMoney(value) {
-  return Math.round((toNumber(value) + Number.EPSILON) * 100) / 100
+  const rounded = Math.round((toNumber(value) + Number.EPSILON) * 100) / 100
+  // Normalisasi -0 agar konsisten saat diserialisasi ke JSON/UI.
+  return Object.is(rounded, -0) ? 0 : rounded
 }
 
 /** Format Rupiah: `formatRupiah(7000)` → "Rp7.000". */
