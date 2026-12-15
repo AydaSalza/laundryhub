@@ -1,4 +1,4 @@
-﻿
+
 from pathlib import Path
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -9,6 +9,19 @@ import pandas as pd
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from supabase import create_client
+
+from pydantic import BaseModel, Field
+import logging
+from typing import List, Optional
+
+logger = logging.getLogger("uvicorn.error")
+
+# Model 2 diimpor secara aman: kalau gagal, Model 1 tetap hidup.
+try:
+    import completion_time_v2 as completion_v2
+except Exception as error:
+    completion_v2 = None
+    logger.error("Modul Model 2 gagal diimpor: %s", error)
 
 
 # ==================================================
@@ -33,6 +46,23 @@ app = FastAPI(
     version="1.0.0"
 )
 
+# ==================================================
+# SCHEMA INPUT MODEL 2
+# ==================================================
+
+class CompletionItem(BaseModel):
+    service_name: str = Field(..., min_length=1)
+    quantity: float
+
+
+class CompletionTimeRequest(BaseModel):
+    # Format baru: daftar layanan. Format lama (satu layanan) tetap diterima
+    # supaya frontend lama tidak rusak selama masa peralihan.
+    items: Optional[List[CompletionItem]] = None
+    service_name: Optional[str] = None
+    quantity: Optional[float] = None
+    total_amount: Optional[float] = None  # diabaikan, tidak dipakai Model 2 v2
+    received_at: datetime
 
 # ==================================================
 # 2. LOAD MODEL FINAL
@@ -297,3 +327,54 @@ def forecast_next_day():
             status_code=500,
             detail=str(error)
         )
+
+# ==================================================
+# 9. ENDPOINT PREDIKSI COMPLETION TIME (MODEL 2)
+# ==================================================
+
+@app.post("/predict/completion-time")
+def predict_completion_time_endpoint(request: CompletionTimeRequest):
+    if completion_v2 is None or not completion_v2.is_available():
+        raise HTTPException(
+            status_code=503,
+            detail="Layanan prediksi waktu penyelesaian sedang tidak tersedia.",
+        )
+
+    if request.items is not None:
+        items = [
+            {"service_name": item.service_name, "quantity": item.quantity}
+            for item in request.items
+        ]
+    elif request.service_name is not None and request.quantity is not None:
+        items = [{"service_name": request.service_name, "quantity": request.quantity}]
+    else:
+        raise HTTPException(status_code=400, detail="Layanan dan jumlah harus diisi.")
+
+    try:
+        result = completion_v2.estimate_completion(items, request.received_at)
+    except completion_v2.CompletionTimeUnavailable as error:
+        raise HTTPException(status_code=503, detail=str(error))
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    except Exception:
+        logger.exception("Model 2 gagal memproses permintaan")
+        raise HTTPException(
+            status_code=500,
+            detail="Terjadi kesalahan saat menghitung perkiraan waktu penyelesaian.",
+        )
+
+    return {
+        "status": "success",
+        "model": "Model 2 v2 - Perkiraan Waktu Penyelesaian",
+        "received_at": request.received_at.isoformat(),
+        # Nama lama dipertahankan agar frontend lama tetap jalan.
+        "predicted_completion_hours": result["predicted_hours"],
+        "predicted_completion_days": result["predicted_days"],
+        **result,
+    }
+
+
+@app.get("/health/completion-time")
+def completion_time_health():
+    available = completion_v2 is not None and completion_v2.is_available()
+    return {"available": available, "model_version": "v2" if available else None}
