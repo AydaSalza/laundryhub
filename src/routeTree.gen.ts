@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiRouteImport } from './routes/api'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as ApiCompletionTimeRouteImport } from './routes/api.completion-time'
 import { Route as ApiForecastRouteImport } from './routes/api.forecast'
 import { Route as ApiHealthRouteImport } from './routes/api.health'
 import { Route as AppIndexRouteImport } from './routes/app/index'
@@ -46,6 +47,11 @@ const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
   getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCompletionTimeRoute = ApiCompletionTimeRouteImport.update({
+  id: '/completion-time',
+  path: '/completion-time',
+  getParentRoute: () => ApiRoute,
 } as any)
 const ApiForecastRoute = ApiForecastRouteImport.update({
   id: '/forecast',
@@ -118,6 +124,7 @@ export interface FileRoutesByFullPath {
   '/api': typeof ApiRouteWithChildren
   '/app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
+  '/api/completion-time': typeof ApiCompletionTimeRoute
   '/api/forecast': typeof ApiForecastRoute
   '/api/health': typeof ApiHealthRoute
   '/app/customers': typeof AppCustomersRouteWithChildren
@@ -136,6 +143,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api': typeof ApiRouteWithChildren
   '/login': typeof LoginRoute
+  '/api/completion-time': typeof ApiCompletionTimeRoute
   '/api/forecast': typeof ApiForecastRoute
   '/api/health': typeof ApiHealthRoute
   '/app/profile': typeof AppProfileRoute
@@ -154,6 +162,7 @@ export interface FileRoutesById {
   '/api': typeof ApiRouteWithChildren
   '/app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
+  '/api/completion-time': typeof ApiCompletionTimeRoute
   '/api/forecast': typeof ApiForecastRoute
   '/api/health': typeof ApiHealthRoute
   '/app/customers': typeof AppCustomersRouteWithChildren
@@ -175,6 +184,7 @@ export interface FileRouteTypes {
     | '/api'
     | '/app'
     | '/login'
+    | '/api/completion-time'
     | '/api/forecast'
     | '/api/health'
     | '/app/customers'
@@ -193,6 +203,7 @@ export interface FileRouteTypes {
     | '/'
     | '/api'
     | '/login'
+    | '/api/completion-time'
     | '/api/forecast'
     | '/api/health'
     | '/app/profile'
@@ -210,6 +221,7 @@ export interface FileRouteTypes {
     | '/api'
     | '/app'
     | '/login'
+    | '/api/completion-time'
     | '/api/forecast'
     | '/api/health'
     | '/app/customers'
@@ -261,6 +273,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/api/completion-time': {
+      id: '/api/completion-time'
+      path: '/completion-time'
+      fullPath: '/api/completion-time'
+      preLoaderRoute: typeof ApiCompletionTimeRouteImport
+      parentRoute: typeof ApiRoute
     }
     '/api/forecast': {
       id: '/api/forecast'
@@ -357,11 +376,13 @@ declare module '@tanstack/react-router' {
 }
 
 interface ApiRouteChildren {
+  ApiCompletionTimeRoute: typeof ApiCompletionTimeRoute
   ApiForecastRoute: typeof ApiForecastRoute
   ApiHealthRoute: typeof ApiHealthRoute
 }
 
 const ApiRouteChildren: ApiRouteChildren = {
+  ApiCompletionTimeRoute: ApiCompletionTimeRoute,
   ApiForecastRoute: ApiForecastRoute,
   ApiHealthRoute: ApiHealthRoute,
 }
