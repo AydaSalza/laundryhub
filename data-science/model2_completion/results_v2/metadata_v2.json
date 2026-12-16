@@ -1,0 +1,99 @@
+{
+  "model_name": "Model 2 v2 - Completion Time (Linear Regression)",
+  "features": [
+    "service_name",
+    "day_of_week",
+    "is_weekend",
+    "received_hour_wib"
+  ],
+  "timezone_for_time_features": "Asia/Jakarta",
+  "services": [
+    "Bed Cover",
+    "Cuci Lipat Kiloan",
+    "Cuci Sepatu",
+    "Cuci Setrika Kiloan",
+    "Express Cuci Setrika (24 Jam)",
+    "Gordyn",
+    "Jaket",
+    "Selimut",
+    "Setrika Saja",
+    "Sprei, Bantal & Guling"
+  ],
+  "n_per_service": {
+    "Cuci Setrika Kiloan": 891,
+    "Cuci Lipat Kiloan": 720,
+    "Express Cuci Setrika (24 Jam)": 290,
+    "Sprei, Bantal & Guling": 227,
+    "Bed Cover": 201,
+    "Setrika Saja": 189,
+    "Jaket": 144,
+    "Selimut": 117,
+    "Gordyn": 114,
+    "Cuci Sepatu": 55
+  },
+  "supported_quantity": {
+    "Bed Cover": {
+      "min": 1.0,
+      "max": 4.0
+    },
+    "Cuci Lipat Kiloan": {
+      "min": 1.0,
+      "max": 15.0
+    },
+    "Cuci Sepatu": {
+      "min": 1.0,
+      "max": 4.0
+    },
+    "Cuci Setrika Kiloan": {
+      "min": 1.0,
+      "max": 13.0
+    },
+    "Express Cuci Setrika (24 Jam)": {
+      "min": 1.0,
+      "max": 15.0
+    },
+    "Gordyn": {
+      "min": 2.0,
+      "max": 10.0
+    },
+    "Jaket": {
+      "min": 1.0,
+      "max": 4.0
+    },
+    "Selimut": {
+      "min": 1.0,
+      "max": 3.0
+    },
+    "Setrika Saja": {
+      "min": 1.0,
+      "max": 13.5
+    },
+    "Sprei, Bantal & Guling": {
+      "min": 1.0,
+      "max": 4.0
+    }
+  },
+  "operating_hours_wib": {
+    "min": 7,
+    "max": 20
+  },
+  "interval_80": {
+    "lower_offset_hours": -7.27,
+    "upper_offset_hours": 16.144
+  },
+  "evaluation": {
+    "test_mae": 5.897,
+    "test_rmse": 8.329,
+    "test_r2": 0.681,
+    "walk_forward_mae": 6.37,
+    "baseline_system_test_mae": 6.366,
+    "interval_80_test_coverage": 0.837
+  },
+  "sklearn_version": "1.9.1",
+  "trained_on_rows": 2948,
+  "training_period_wib": [
+    "2025-12-01 08:10:48+07:00",
+    "2026-10-31 19:56:48+07:00"
+  ],
+  "data_disclaimer": "Dilatih pada data simulasi (dibuat dengan bantuan AI), bukan catatan operasional laundry nyata. Estimasi tidak bergantung pada jumlah (quantity) karena data tidak memuat hubungan tersebut."
+}
