@@ -71,6 +71,76 @@
       "when": 1796800600000,
       "tag": "0009_optimize_rls_and_rpc_plans",
       "breakpoints": false
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796801200000,
+      "tag": "0010_harden_transaction_write_access",
+      "breakpoints": false
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796801800000,
+      "tag": "0011_harden_owner_dashboard_authorization",
+      "breakpoints": false
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796802400000,
+      "tag": "0012_harden_profile_role_assignment",
+      "breakpoints": false
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796803000000,
+      "tag": "0013_scope_profile_reads_by_role",
+      "breakpoints": false
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796803600000,
+      "tag": "0014_snapshot_order_service_prices",
+      "breakpoints": false
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796804200000,
+      "tag": "0015_reconcile_services_schema",
+      "breakpoints": false
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797336000000,
+      "tag": "0016_harden_remaining_table_privileges",
+      "breakpoints": false
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797341765000,
+      "tag": "0017_grant_authenticated_select",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797422642447,
+      "tag": "0018_grant_scoped_profile_service_writes",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797423000000,
+      "tag": "0019_validate_existing_constraints",
+      "breakpoints": true
     }
   ]
 }

@@ -29,6 +29,21 @@ import {
 
 const STEPS = ['Pelanggan', 'Layanan', 'Konfirmasi']
 
+const MODEL2_SUPPORTED_SERVICES = [
+  'Bed Cover',
+  'Cuci Lipat Kiloan',
+  'Cuci Sepatu',
+  'Cuci Setrika Kiloan',
+  'Express Cuci Setrika (24 Jam)',
+  'Gordyn',
+  'Jaket',
+  'Selimut',
+  'Setrika Saja',
+  'Sprei, Bantal & Guling',
+  'Laundry Express',
+  'Laundry Reguler',
+]
+
 export function NewOrder() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -105,6 +120,43 @@ export function NewOrder() {
   const total = roundMoney(
     items.reduce((sum, item) => sum + roundMoney(item.quantity * item.unitPrice), 0),
   )
+
+  const predictionItems = items.map((item) => ({
+    service_name: item.serviceName,
+    quantity: item.quantity,
+  }))
+
+  const canPredictCompletion =
+    items.length > 0 &&
+    items.every((item) => MODEL2_SUPPORTED_SERVICES.includes(item.serviceName))
+
+  const completionTimeQuery = useQuery({
+    queryKey: ['completion-time', predictionItems],
+    enabled: canPredictCompletion,
+    retry: false,
+    queryFn: async () => {
+      const response = await fetch('/api/completion-time', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          items: predictionItems,
+          received_at: new Date().toISOString(),
+        }),
+      })
+
+      const result = await response.json()
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || 'Gagal memperkirakan waktu penyelesaian.',
+        )
+      }
+
+      return result
+    },
+  })
 
   const next = () => {
     if (step === 0 && !customerId) {
@@ -327,6 +379,101 @@ export function NewOrder() {
                     onChange={(event) => setEstimatedCompletedAt(event.target.value)}
                   />
                 </Field>
+                {items.length > 0 ? (
+                  <div className="rounded-lg border border-line bg-canvas p-4">
+                    <p className="font-semibold text-ink">
+                      Perkiraan waktu penyelesaian
+                    </p>
+
+                    {canPredictCompletion ? (
+                      completionTimeQuery.isLoading ? (
+                        <p className="mt-2 text-sm text-muted">
+                          Sedang menghitung perkiraan...
+                        </p>
+                      ) : completionTimeQuery.isError ? (
+                        <p role="alert" className="mt-2 text-sm text-danger">
+                          {completionTimeQuery.error.message}
+                        </p>
+                      ) : completionTimeQuery.data?.out_of_range ? (
+                        <div className="mt-2">
+                          <p className="text-sm font-semibold text-danger">
+                            Jumlah di luar data, perkiraan tidak tersedia.
+                          </p>
+                          {completionTimeQuery.data.warnings?.map((warning) => (
+                            <p key={warning} className="mt-1 text-xs text-danger">
+                              {warning}
+                            </p>
+                          ))}
+                          <p className="mt-2 text-xs text-muted">
+                            Konfirmasi estimasi waktu ke pemilik laundry.
+                          </p>
+                        </div>
+                      ) : completionTimeQuery.data ? (
+                        <div className="mt-2">
+                          <p className="text-2xl font-bold text-brand">
+                            Sekitar{' '}
+                            {Math.round(
+                              completionTimeQuery.data.predicted_hours,
+                            ).toLocaleString('id-ID')}{' '}
+                            jam
+                          </p>
+                          <p className="text-sm text-muted">
+                            Kemungkinan besar antara{' '}
+                            {Math.round(
+                              completionTimeQuery.data.range_80_hours[0],
+                            ).toLocaleString('id-ID')}{' '}
+                            dan{' '}
+                            {Math.round(
+                              completionTimeQuery.data.range_80_hours[1],
+                            ).toLocaleString('id-ID')}{' '}
+                            jam (sekitar{' '}
+                            {completionTimeQuery.data.predicted_days.toLocaleString(
+                              'id-ID',
+                              { maximumFractionDigits: 1 },
+                            )}{' '}
+                            hari)
+                          </p>
+                          {completionTimeQuery.data.warnings?.map((warning) => (
+                            <p key={warning} className="mt-2 text-xs font-medium text-danger">
+                              {warning}
+                            </p>
+                          ))}
+                          {completionTimeQuery.data.items?.some((item) => item.capacity_extra_hours > 0) ? (
+                            <p className="mt-2 text-xs text-muted">
+                              Termasuk tambahan waktu untuk jumlah besar (asumsi kapasitas).
+                            </p>
+                          ) : null}
+                          {completionTimeQuery.data.validated_by_data === false ? (
+                            <div className="mt-3 rounded-md border border-danger/40 bg-danger/5 p-3 text-xs text-danger">
+                              <p className="font-semibold">
+                                Pesanan lebih dari satu layanan
+                                {(() => {
+                                  const longestItem = [...(completionTimeQuery.data.items ?? [])].sort(
+                                    (a, b) => b.predicted_hours - a.predicted_hours,
+                                  )[0]
+                                  return longestItem
+                                    ? ` (layanan terlama: ${longestItem.service_name})`
+                                    : ''
+                                })()}
+                              </p>
+                              <p className="mt-1">
+                                Perkiraan mengikuti layanan yang paling lama (asumsi: semua item dikerjakan bersamaan dan diserahkan sekaligus). Jika dikerjakan bergantian, waktu bisa lebih lama.
+                              </p>
+                            </div>
+                          ) : null}
+                          <p className="mt-2 text-xs text-muted">
+                            Perkiraan berdasarkan data simulasi, bukan jaminan
+                            waktu penyelesaian.
+                          </p>
+                        </div>
+                      ) : null
+                    ) : (
+                      <p className="mt-2 text-sm text-muted">
+                        Salah satu layanan belum didukung oleh model perkiraan.
+                      </p>
+                    )}
+                  </div>
+                ) : null}
                 <Field label="Catatan" htmlFor="new-notes" hint="Opsional">
                   <Textarea
                     id="new-notes"

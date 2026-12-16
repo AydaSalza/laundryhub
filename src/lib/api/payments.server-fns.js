@@ -37,7 +37,7 @@ export const recordPayment = createServerFn({ method: 'POST' })
   .validator(
     z.object({
       orderId: z.uuid(),
-      amount: z.number().positive(),
+      amount: z.number().positive().max(9999999999.99).multipleOf(0.01),
       paymentMethod: z.enum(PAYMENT_METHODS),
       referenceNo: z.string().max(100).nullable().optional(),
       paymentDate: z.string().datetime().optional(),

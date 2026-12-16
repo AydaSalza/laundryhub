@@ -6,8 +6,7 @@
  * sama. Angka yang dilaporkan adalah median, bukan run terbaik.
  *
  * Contoh:
- *   npm run perf -- --path /app --email owner@laundryhub.demo --password 'LaundryHub123!'
- *   npm run perf -- --path /app --email owner@laundryhub.demo --password '...' --desktop
+ *   npm run perf -- --path /app --email owner@laundryhub.demo --password '<password>'
  *
  * Prasyarat: server produksi sudah jalan di --base (default http://localhost:3000).
  *

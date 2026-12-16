@@ -2,6 +2,7 @@ import 'dotenv/config'
 
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { randomBytes } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
 import { createClient } from '@supabase/supabase-js'
@@ -13,7 +14,10 @@ const root = path.resolve(here, '..')
 const xlsxPath = path.join(root, 'data/raw/LaundryHub_dataset.xlsx')
 const mapPath = path.join(root, 'data/processed/import-map.json')
 
-const DUMMY_PASSWORD = 'LaundryHub123!'
+if (process.argv.includes('--apply') && !['development', 'test'].includes(process.env.LAUNDRYHUB_IMPORT_ENV)) {
+  console.error('Import apply hanya diizinkan dengan LAUNDRYHUB_IMPORT_ENV=development atau test.')
+  process.exit(1)
+}
 
 const ROLE_MAP = {
   owner: 'owner',
@@ -175,7 +179,7 @@ async function ensureUsers(admin, db, users, map) {
     if (!authId) {
       const { data, error } = await admin.auth.admin.createUser({
         email,
-        password: DUMMY_PASSWORD,
+        password: `${randomBytes(32).toString('base64url')}Aa1!`,
         email_confirm: true,
         user_metadata: { full_name: fullName, phone },
       })
