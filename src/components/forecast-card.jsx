@@ -7,7 +7,7 @@ import {
   TrendingUp,
 } from 'lucide-react'
 
-import { Badge, Card, ErrorState, LoadingState } from '@/components/ui'
+import { Badge, Card } from '@/components/ui'
 
 const numberFormatter = new Intl.NumberFormat('id-ID')
 
@@ -60,12 +60,196 @@ function ForecastValue({ label, value, description }) {
   )
 }
 
+// Kerangka memakai teks asli untuk bagian yang tidak bergantung data (judul,
+// label, catatan), jadi teks terbesar di kartu tetap muncul lebih dulu. Bagian
+// yang menunggu data memakai blok abu-abu setinggi nilai akhirnya.
+function ForecastCardLoading({ compact = false }) {
+  if (compact) {
+    return (
+      <Card className="p-4 sm:p-5" aria-busy="true">
+        <p role="status" className="sr-only">
+          Memuat prediksi pesanan...
+        </p>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <TrendingUp aria-hidden="true" className="size-5 text-brand" />
+              <h2 className="font-bold text-ink">Prediksi Pesanan</h2>
+            </div>
+            <p className="mt-1 text-sm text-muted">Perkiraan pesanan berikutnya</p>
+          </div>
+          <Badge tone="warning" size="compact">
+            Simulasi
+          </Badge>
+        </div>
+        <div className="mt-4 flex items-end justify-between gap-3">
+          <div>
+            <span className="block h-9 w-16 rounded bg-surface-subtle" />
+            <p className="mt-1 text-sm text-muted">Pesanan diperkirakan</p>
+          </div>
+          <span className="block size-10 rounded-lg bg-surface-subtle" />
+        </div>
+        <p className="mt-3 text-xs text-muted">
+          Data yang digunakan masih berupa data simulasi.
+        </p>
+      </Card>
+    )
+  }
+
+  return (
+    <Card className="p-4 sm:p-6" aria-busy="true">
+      <p role="status" className="sr-only">
+        Memuat prediksi pesanan...
+      </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <div className="flex items-center gap-2">
+            <TrendingUp aria-hidden="true" className="size-5 text-brand" />
+            <h2 className="text-lg font-bold text-ink">
+              Prediksi Pesanan Laundry
+            </h2>
+          </div>
+          <p className="mt-1 text-sm text-muted">
+            Perkiraan jumlah pesanan untuk hari berikutnya berdasarkan data
+            historis.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge tone="warning">Simulasi data sintetis</Badge>
+          <span className="block size-10 shrink-0 rounded-lg bg-surface-subtle" />
+        </div>
+      </div>
+
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+        {[
+          ['Prediksi utama (Ridge Baseline)', 'Model utama yang digunakan'],
+          ['Prediksi alternatif (Weighted Ridge)', 'Model pembanding'],
+        ].map(([label, description]) => (
+          <div key={label} className="rounded-xl border border-line bg-canvas p-4">
+            <p className="text-sm text-muted">{label}</p>
+            <span className="mt-2 block h-9 w-24 rounded bg-surface-subtle" />
+            <p className="mt-1 text-xs text-muted">{description}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-5 grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
+        {[
+          ['Tanggal prediksi', 'Data historis terbaru'],
+          ['Data yang dianalisis', 'Riwayat pesanan'],
+        ].map(([label, description]) => (
+          <div key={label} className="flex items-start gap-3">
+            <span className="mt-0.5 size-5 shrink-0 rounded bg-surface-subtle" />
+            <div>
+              <p className="text-xs font-medium text-muted">{label}</p>
+              <span className="mt-1 block h-5 w-36 rounded bg-surface-subtle" />
+              <p className="mt-1 text-xs text-muted">{description}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-5 rounded-xl border border-line p-4">
+        <h3 className="text-sm font-bold text-ink">Sumber data pesanan</h3>
+        <div className="mt-3 grid grid-cols-3 gap-3">
+          {['Historis', 'Sintetis', 'Website'].map((label) => (
+            <div key={label}>
+              <p className="text-xs text-muted">{label}</p>
+              <span className="mt-1 block h-5 w-10 rounded bg-surface-subtle" />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <p className="mt-4 text-xs leading-relaxed text-muted">
+        Catatan: Hasil prediksi ini masih berupa simulasi menggunakan data
+        sintetis dan belum menggambarkan kondisi operasional UMKM sebenarnya.
+      </p>
+    </Card>
+  )
+}
+
+// Layanan prediksi berjalan terpisah. Saat layanan itu mati, kartu tetap tampil
+// dengan penjelasan yang bisa ditindaklanjuti, bukan pesan galat halaman.
+function ForecastCardUnavailable({ compact = false, onRetry }) {
+  const retryButton = (
+    <button
+      type="button"
+      onClick={() => onRetry()}
+      className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-warning/40 px-3 text-xs font-semibold text-warning-on-container transition hover:bg-warning/10"
+    >
+      <RefreshCw aria-hidden="true" className="size-3.5" />
+      Coba lagi
+    </button>
+  )
+
+  if (compact) {
+    return (
+      <Card className="p-4 sm:p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <TrendingUp aria-hidden="true" className="size-5 text-brand" />
+              <h2 className="font-bold text-ink">Prediksi Pesanan</h2>
+            </div>
+            <p className="mt-1 text-sm text-muted">Perkiraan pesanan berikutnya</p>
+          </div>
+          <Badge tone="warning" size="compact">
+            Simulasi
+          </Badge>
+        </div>
+
+        <div className="mt-4 rounded-xl border border-warning/30 bg-warning-container p-3">
+          <p className="text-sm font-semibold text-warning-on-container">
+            Prediksi belum bisa dimuat
+          </p>
+          <p className="mt-1 text-xs leading-5 text-warning-on-container">
+            Layanan prediksi mungkin sedang tidak aktif. Coba lagi beberapa saat
+            lagi.
+          </p>
+          {retryButton}
+        </div>
+      </Card>
+    )
+  }
+
+  return (
+    <Card className="p-4 sm:p-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <div className="flex items-center gap-2">
+            <TrendingUp aria-hidden="true" className="size-5 text-brand" />
+            <h2 className="text-lg font-bold text-ink">
+              Prediksi Pesanan Laundry
+            </h2>
+          </div>
+          <p className="mt-1 text-sm text-muted">
+            Perkiraan jumlah pesanan untuk hari berikutnya berdasarkan data
+            historis.
+          </p>
+        </div>
+        <Badge tone="warning">Simulasi data sintetis</Badge>
+      </div>
+
+      <div className="mt-5 rounded-xl border border-warning/30 bg-warning-container p-4">
+        <p className="text-sm font-semibold text-warning-on-container">
+          Prediksi belum bisa dimuat
+        </p>
+        <p className="mt-1 text-sm leading-6 text-warning-on-container">
+          Layanan prediksi mungkin sedang tidak aktif. Kartu ini akan terisi
+          kembali setelah layanan berjalan.
+        </p>
+        {retryButton}
+      </div>
+    </Card>
+  )
+}
+
 export function ForecastCard({ compact = false }) {
   const {
     data,
     isLoading,
     isError,
-    error,
     refetch,
     isFetching,
   } = useQuery({
@@ -76,16 +260,11 @@ export function ForecastCard({ compact = false }) {
   })
 
   if (isLoading) {
-    return <LoadingState label="Memuat prediksi pesanan..." cards={1} />
+    return <ForecastCardLoading compact={compact} />
   }
 
   if (isError) {
-    return (
-      <ErrorState
-        message={error?.message || 'Prediksi pesanan belum dapat dimuat.'}
-        onRetry={() => refetch()}
-      />
-    )
+    return <ForecastCardUnavailable compact={compact} onRetry={refetch} />
   }
 
   const prediction = data.prediction ?? {}
@@ -103,8 +282,10 @@ export function ForecastCard({ compact = false }) {
               <TrendingUp className="size-5 text-brand" />
               <h2 className="font-bold text-ink">Prediksi Pesanan</h2>
             </div>
-            <p className="mt-1 text-sm text-muted">
-              Perkiraan pesanan untuk {formatDate(data.forecast_date)}
+            {/* Tetap satu baris: blok teks terbesar di layar pertama sebaiknya teks
+                judul halaman yang sudah ada di HTML, bukan nilai yang menunggu data. */}
+            <p className="mt-1 truncate text-sm text-muted">
+              Perkiraan untuk {formatDate(data.forecast_date)}
             </p>
           </div>
 
@@ -134,9 +315,10 @@ export function ForecastCard({ compact = false }) {
           </button>
         </div>
 
-        <p className="mt-3 text-xs text-muted">
-          Menggunakan model {data.model_utama}. Data yang digunakan masih
-          berupa data simulasi.
+        {/* Satu baris supaya kalimat ini tidak berubah tinggi saat data tiba dan
+            tidak menjadi blok teks terbesar di layar pertama. */}
+        <p className="mt-3 truncate text-xs text-muted">
+          Model {data.model_utama}, data simulasi.
         </p>
       </Card>
     )

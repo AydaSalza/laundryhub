@@ -1,17 +1,8 @@
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
+
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { motion } from 'framer-motion'
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts'
 import {
   Activity,
   ClipboardList,
@@ -31,13 +22,19 @@ import {
   ButtonLink,
   Card,
   ErrorState,
-  LoadingState,
   PageHeader,
   PaymentBadge,
   StatusBadge,
 } from '@/components/ui'
+import { ChartEmpty, ChartSkeleton, SectionHeading } from '@/components/dashboard-parts'
 
 import { ForecastCard } from '@/components/forecast-card'
+
+// recharts cukup besar dan grafik berada di bawah lipatan. Modulnya baru diunduh
+// saat bagian grafik mendekati viewport, jadi tidak ikut menahan layar pertama.
+const TrendChart = lazy(() =>
+  import('@/components/trend-chart').then((mod) => ({ default: mod.TrendChart })),
+)
 
 const STATUS_TONE_CLASSES = {
   received: 'bg-brand',
@@ -47,44 +44,48 @@ const STATUS_TONE_CLASSES = {
   completed: 'bg-success',
 }
 
-const shortDateFormatter = new Intl.DateTimeFormat('id-ID', {
-  timeZone: 'Asia/Jakarta',
-  day: '2-digit',
-  month: 'short',
-})
-
-// Nilai dari server berupa tanggal kalender (YYYY-MM-DD) dalam zona Jakarta.
-// Tanpa offset eksplisit, `new Date('...T00:00:00')` bisa bergeser satu hari
-// pada perangkat yang zona waktunya berbeda.
-const shortDate = (value) => {
-  if (!value) return '-'
-  const date = new Date(`${value}T00:00:00+07:00`)
-  return Number.isNaN(date.getTime()) ? '-' : shortDateFormatter.format(date)
-}
-
 export function OwnerDashboard() {
   const dashboardQuery = useQuery({
     queryKey: ['dashboard', 'owner'],
     queryFn: () => getOwnerDashboard(),
   })
 
-  if (dashboardQuery.isLoading) {
-    return (
-      <>
-        <PageHeader title="Overview" subtitle="Ringkasan operasional laundry." />
-        <LoadingState label="Memuat ringkasan operasional..." cards={4} />
-      </>
-    )
-  }
+  // Header memakai teks final di semua state supaya tidak ada reflow saat data tiba,
+  // dan supaya kalimat terbesar di layar pertama sudah ada di HTML SSR.
+  const header = (
+    <PageHeader
+      title="Overview"
+      subtitle="Ringkasan operasional, pendapatan, dan performa layanan laundry."
+      action={
+        <ButtonLink to="/app/orders" variant="secondary" icon={ClipboardList}>
+          Lihat semua pesanan
+        </ButtonLink>
+      }
+    />
+  )
 
   if (dashboardQuery.isError) {
     return (
       <>
-        <PageHeader title="Overview" subtitle="Ringkasan operasional laundry." />
+        {header}
         <ErrorState
           message="Data dashboard belum dapat dimuat. Periksa koneksi lalu coba lagi."
           onRetry={() => dashboardQuery.refetch()}
         />
+      </>
+    )
+  }
+
+  // Kerangka metrik dan kartu prediksi tampil lebih dulu, jadi permintaan prediksi
+  // berjalan bersamaan dengan data dashboard, bukan sesudahnya.
+  if (!dashboardQuery.data) {
+    return (
+      <>
+        {header}
+        <MetricsSection summary={undefined} />
+        <div className="mb-6">
+          <ForecastCard />
+        </div>
       </>
     )
   }
@@ -96,78 +97,19 @@ export function OwnerDashboard() {
 
   return (
     <>
-      <PageHeader
-        title="Overview"
-        subtitle="Ringkasan operasional, pendapatan, dan performa layanan laundry."
-        action={
-          <ButtonLink to="/app/orders" variant="secondary" icon={ClipboardList}>
-            Lihat semua pesanan
-          </ButtonLink>
-        }
-      />
+      {header}
+
+      <MetricsSection summary={summary} />
 
       <div className="mb-6">
         <ForecastCard />
       </div>
 
-      <motion.section
-        aria-label="Empat metrik utama operasional"
-        variants={stagger(0.07)}
-        initial="hidden"
-        animate="show"
-        className="mb-8 grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4"
-      >
-        <motion.div variants={cardVariant} whileHover={{ y: -3 }} className="h-full">
-          <MetricCard label="Total pesanan" value={summary.totalOrders} icon={ReceiptText} hint="Sepanjang waktu" />
-        </motion.div>
-        <motion.div variants={cardVariant} whileHover={{ y: -3 }} className="h-full">
-          <MetricCard label="Pendapatan total" value={summary.revenue} icon={Coins} compact format="rupiah" hint="Sepanjang waktu" />
-        </motion.div>
-        <motion.div variants={cardVariant} whileHover={{ y: -3 }} className="h-full">
-          <MetricCard label="Pesanan aktif" value={summary.inProgressOrders} icon={Activity} hint="Dalam proses" />
-        </motion.div>
-        <motion.div variants={cardVariant} whileHover={{ y: -3 }} className="h-full">
-          <MetricCard
-            label="Belum lunas"
-            value={summary.unpaidOrders}
-            icon={CreditCard}
-            tone="danger"
-            hint={`${formatRupiah(summary.receivable)} sisa tagihan`}
-          />
-        </motion.div>
-      </motion.section>
-
-      <motion.section
-        aria-label="Tren operasional 7 hari terakhir"
-        variants={stagger(0.08)}
-        initial="hidden"
-        animate="show"
-        className="mb-8 grid items-stretch gap-6 lg:grid-cols-2"
-      >
-        <motion.div variants={fadeUp}>
-          <TrendChart
-            title="Pesanan diterima"
-            detail={`${chartPeriod} · pesanan diterima per hari`}
-            data={dailyOrders}
-            dataKey="count"
-            color="var(--color-status-washing)"
-            formatter={(value) => `${value} pesanan`}
-            emptyMessage="Belum ada pesanan diterima pada 7 hari terakhir."
-          />
-        </motion.div>
-        <motion.div variants={fadeUp}>
-          <TrendChart
-            title="Pendapatan"
-            detail={`${chartPeriod} · pembayaran per hari`}
-            data={dailyRevenue}
-            dataKey="amount"
-            color="var(--color-brand)"
-            formatter={formatRupiah}
-            emptyMessage="Belum ada pembayaran pada 7 hari terakhir."
-            chartType="line"
-          />
-        </motion.div>
-      </motion.section>
+      <TrendChartsSection
+        chartPeriod={chartPeriod}
+        dailyOrders={dailyOrders}
+        dailyRevenue={dailyRevenue}
+      />
 
       <motion.section
         aria-label="Distribusi status operasional"
@@ -311,6 +253,74 @@ export function OwnerDashboard() {
   )
 }
 
+function MetricsSection({ summary }) {
+  if (!summary) {
+    return (
+      <>
+        <p role="status" className="sr-only">
+          Memuat ringkasan operasional...
+        </p>
+        <section
+          aria-busy="true"
+          aria-label="Empat metrik utama operasional"
+          className="mb-8 grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          <MetricCardSkeleton />
+          <MetricCardSkeleton />
+          <MetricCardSkeleton />
+          <MetricCardSkeleton />
+        </section>
+      </>
+    )
+  }
+
+  return (
+    <motion.section
+      aria-label="Empat metrik utama operasional"
+      variants={stagger(0.07)}
+      initial="hidden"
+      animate="show"
+      className="mb-8 grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4"
+    >
+      <motion.div variants={cardVariant} whileHover={{ y: -3 }} className="h-full">
+        <MetricCard label="Total pesanan" value={summary.totalOrders} icon={ReceiptText} hint="Sepanjang waktu" />
+      </motion.div>
+      <motion.div variants={cardVariant} whileHover={{ y: -3 }} className="h-full">
+        <MetricCard label="Pendapatan total" value={summary.revenue} icon={Coins} compact format="rupiah" hint="Sepanjang waktu" />
+      </motion.div>
+      <motion.div variants={cardVariant} whileHover={{ y: -3 }} className="h-full">
+        <MetricCard label="Pesanan aktif" value={summary.inProgressOrders} icon={Activity} hint="Dalam proses" />
+      </motion.div>
+      <motion.div variants={cardVariant} whileHover={{ y: -3 }} className="h-full">
+        <MetricCard
+          label="Belum lunas"
+          value={summary.unpaidOrders}
+          icon={CreditCard}
+          tone="danger"
+          hint={`${formatRupiah(summary.receivable)} sisa tagihan`}
+        />
+      </motion.div>
+    </motion.section>
+  )
+}
+
+// Tinggi kerangka mengikuti kartu akhir (baris label, ikon, nilai, hint) supaya
+// penggantian kerangka ke isi tidak menggeser kartu prediksi di bawahnya.
+function MetricCardSkeleton() {
+  return (
+    <Card className="flex h-full flex-col justify-between gap-3 p-5 sm:p-6">
+      <span className="flex items-center justify-between gap-3">
+        <span className="h-5 w-24 rounded bg-surface-subtle" />
+        <span className="size-9 shrink-0 rounded-lg bg-surface-subtle" />
+      </span>
+      <span className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
+        <span className="h-8 w-28 rounded bg-surface-subtle" />
+        <span className="h-5 w-20 rounded bg-surface-subtle" />
+      </span>
+    </Card>
+  )
+}
+
 function MetricCard({ label, value, icon: Icon, hint, tone = 'brand', compact = false, format = 'number' }) {
   const iconTone = tone === 'danger'
     ? 'bg-danger-container text-danger-on-container'
@@ -333,94 +343,75 @@ function MetricCard({ label, value, icon: Icon, hint, tone = 'brand', compact = 
   )
 }
 
-function SectionHeading({ title, detail }) {
-  return (
-    <header className="mb-5 flex items-start justify-between gap-3 border-b border-line pb-3">
-      <h2 className="text-base font-bold text-ink sm:text-lg">{title}</h2>
-      <span className="shrink-0 text-xs text-muted sm:text-sm">{detail}</span>
-    </header>
-  )
-}
+// Grafik dimuat saat bagiannya mendekati viewport. Skeleton memakai tinggi yang
+// sama dengan kartu akhir supaya tidak ada pergeseran saat grafik muncul.
+function TrendChartsSection({ chartPeriod, dailyOrders, dailyRevenue }) {
+  const sectionRef = useRef(null)
+  const [shouldLoad, setShouldLoad] = useState(false)
 
-function TrendChart({ title, detail, data, dataKey, color, formatter, emptyMessage, chartType = 'bar' }) {
-  const hasValues = data.some((item) => Number(item[dataKey]) > 0)
-  const Chart = chartType === 'line' ? LineChart : BarChart
+  useEffect(() => {
+    const node = sectionRef.current
+    if (!node || shouldLoad) return undefined
+
+    if (typeof IntersectionObserver === 'undefined') {
+      const frame = requestAnimationFrame(() => setShouldLoad(true))
+      return () => cancelAnimationFrame(frame)
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) setShouldLoad(true)
+      },
+      { rootMargin: '300px 0px' },
+    )
+
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [shouldLoad])
 
   return (
-    <Card className="p-5 sm:p-6">
-      <SectionHeading title={title} detail={detail} />
-      {!hasValues ? (
-        <ChartEmpty message={emptyMessage} />
+    <section
+      ref={sectionRef}
+      aria-label="Tren operasional 7 hari terakhir"
+      className="mb-8 grid items-stretch gap-6 lg:grid-cols-2"
+    >
+      {shouldLoad ? (
+        <Suspense
+          fallback={
+            <>
+              <ChartSkeleton />
+              <ChartSkeleton />
+            </>
+          }
+        >
+          <TrendChart
+            title="Pesanan diterima"
+            detail={`${chartPeriod} · pesanan diterima per hari`}
+            data={dailyOrders}
+            dataKey="count"
+            color="var(--color-status-washing)"
+            formatter={(value) => `${value} pesanan`}
+            emptyMessage="Belum ada pesanan diterima pada 7 hari terakhir."
+          />
+          <TrendChart
+            title="Pendapatan"
+            detail={`${chartPeriod} · pembayaran per hari`}
+            data={dailyRevenue}
+            dataKey="amount"
+            color="var(--color-brand)"
+            formatter={formatRupiah}
+            emptyMessage="Belum ada pembayaran pada 7 hari terakhir."
+            chartType="line"
+          />
+        </Suspense>
       ) : (
         <>
-          <div className="h-64" role="img" aria-label={`${title}, ${detail}`}>
-            <ResponsiveContainer width="100%" height="100%">
-              <Chart data={data} margin={{ top: 12, right: 8, left: 0, bottom: 0 }}>
-                <CartesianGrid stroke="var(--color-line)" vertical={false} />
-                <XAxis
-                  dataKey="date"
-                  tickFormatter={shortDate}
-                  tick={{ fill: 'var(--color-muted)', fontSize: 12 }}
-                  axisLine={false}
-                  tickLine={false}
-                  minTickGap={20}
-                />
-                <YAxis
-                  tickFormatter={(value) => dataKey === 'amount'
-                    ? `${Math.round(Number(value) / 1000)}rb`
-                    : String(value)}
-                  tick={{ fill: 'var(--color-muted)', fontSize: 12 }}
-                  axisLine={false}
-                  tickLine={false}
-                  width={56}
-                  allowDecimals={false}
-                />
-                <Tooltip
-                  formatter={(value) => [formatter(value), title]}
-                  labelFormatter={(value) => `Tanggal ${shortDate(value)}`}
-                  contentStyle={{
-                    border: '1px solid var(--color-line)',
-                    borderRadius: '8px',
-                    boxShadow: 'var(--shadow-overlay)',
-                  }}
-                />
-                {chartType === 'line' ? (
-                  <Line
-                    dataKey={dataKey}
-                    type="monotone"
-                    stroke={color}
-                    strokeWidth={2.5}
-                    dot={{ r: 3, fill: color, strokeWidth: 0 }}
-                    activeDot={{ r: 5, stroke: 'var(--color-surface)', strokeWidth: 2 }}
-                    animationDuration={700}
-                    animationEasing="ease-out"
-                  />
-                ) : (
-                  <Bar
-                    dataKey={dataKey}
-                    fill={color}
-                    radius={[4, 4, 0, 0]}
-                    maxBarSize={36}
-                    animationDuration={700}
-                    animationEasing="ease-out"
-                  />
-                )}
-              </Chart>
-            </ResponsiveContainer>
-          </div>
-          <ul className="sr-only" aria-label={`Rincian ${title.toLowerCase()} per hari`}>
-            {data.map((item) => (
-              <li key={item.date}>{shortDate(item.date)}: {formatter(item[dataKey])}</li>
-            ))}
-          </ul>
+          <ChartSkeleton />
+          <ChartSkeleton />
         </>
       )}
-    </Card>
+    </section>
   )
-}
-
-function ChartEmpty({ message }) {
-  return <p className="flex min-h-40 items-center justify-center text-center text-sm text-muted">{message}</p>
 }
 
 function RecentOrderRow({ order }) {

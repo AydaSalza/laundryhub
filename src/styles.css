@@ -10,7 +10,8 @@
   --color-surface: #ffffff;
   --color-surface-subtle: #f1f5f9;
   --color-ink: #0f172a;
-  --color-muted: #64748b;
+  /* 5.30:1 di atas surface-subtle, 5.55:1 di atas canvas (WCAG AA untuk teks normal). */
+  --color-muted: #5b6678;
   --color-line: #e2e8f0;
   /* Slightly stronger than the panel border so form controls remain easy to find. */
   --color-control: #8290a0;

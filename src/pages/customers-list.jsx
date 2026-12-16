@@ -6,7 +6,7 @@ import { Phone, Plus, Users } from 'lucide-react'
 
 import { listCustomers } from '@/lib/api'
 import { formatDate } from '@/lib/format'
-import { cardVariant, stagger } from '@/lib/motion'
+import { easeOutExpo, stagger } from '@/lib/motion'
 import {
   ButtonLink,
   Card,
@@ -16,6 +16,13 @@ import {
   PageHeader,
   SearchBar,
 } from '@/components/ui'
+
+// Kartu pelanggan hanya bergerak, tidak memudar. Fade dari opacity 0 membuat
+// teks semi transparan selama animasi, dan kontrasnya gagal saat diukur.
+const cardRise = {
+  hidden: { y: 14, scale: 0.985 },
+  show: { y: 0, scale: 1, transition: { duration: 0.34, ease: easeOutExpo } },
+}
 
 export function CustomersList() {
   const [search, setSearch] = useState('')
@@ -77,7 +84,7 @@ export function CustomersList() {
           className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
         >
           {customers.map((customer) => (
-            <motion.div key={customer.id} variants={cardVariant} whileHover={{ y: -3 }} transition={{ duration: 0.18 }}>
+            <motion.div key={customer.id} variants={cardRise} whileHover={{ y: -3 }} transition={{ duration: 0.18 }}>
               <Card className="h-full p-4">
                 <div className="flex items-start gap-3">
                   <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-container font-bold text-brand-on-container">
