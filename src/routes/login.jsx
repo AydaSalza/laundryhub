@@ -86,7 +86,7 @@ function LoginPage() {
             </Link>
           </header>
 
-          <div className="flex flex-1 items-center py-10 lg:py-8">
+          <div className="flex flex-1 items-center py-10= lg:py-8">
             <motion.div
               initial={{ y: 10 }}
               animate={{ y: 0 }}
@@ -177,10 +177,7 @@ function LoginPage() {
                 </motion.div>
               </form>
 
-              <p className="mt-5 flex items-start gap-2 border-t border-line pt-4 text-sm text-muted">
-                <LockKeyhole aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                Akun pelanggan dibuatkan oleh karyawan di lokasi laundry.
-              </p>
+              <p className="mt-5 flex items-start gap-2 border-t border-line pt-4 text-sm text-muted"> </p>
             </motion.div>
           </div>
 
