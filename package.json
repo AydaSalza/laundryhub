@@ -20,7 +20,8 @@
     "db:push": "drizzle-kit push",
     "db:seed": "node scripts/seed.mjs",
     "db:test": "node scripts/test-db.mjs",
-    "db:import": "node scripts/import-data.mjs"
+    "db:import": "node scripts/import-data.mjs",
+    "db:migrate:testing": "drizzle-kit migrate --config=drizzle.testing.config.mjs"
   },
   "dependencies": {
     "@fontsource-variable/nunito-sans": "^5.3.1",

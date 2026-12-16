@@ -19,9 +19,10 @@ function listSourceFiles(relativeDir) {
 const migration0010 = 'drizzle/0010_harden_transaction_write_access.sql'
 const migration0011 = 'drizzle/0011_harden_owner_dashboard_authorization.sql'
 const migration0012 = 'drizzle/0012_harden_profile_role_assignment.sql'
+const migration0013 = 'drizzle/0013_scope_profile_reads_by_role.sql'
 
 test('migration hardening baru tersedia', () => {
-  for (const file of [migration0010, migration0011, migration0012]) {
+  for (const file of [migration0010, migration0011, migration0012, migration0013]) {
     assert.equal(existsSync(path.join(root, file)), true, `${file} tidak ditemukan`)
   }
 })
@@ -90,7 +91,15 @@ test('policy insert profil membatasi role customer', () => {
   assert.match(sql, /WITH CHECK \(id = auth\.uid\(\) AND role = 'customer'\)/)
 })
 
-test('journal drizzle mencantumkan migration 0010-0012', () => {
+test('policy select profil membatasi hasil sesuai role', () => {
+  const sql = read(migration0013)
+  assert.match(sql, /id = \(SELECT auth\.uid\(\)\)/)
+  assert.match(sql, /current_user_role\(\)\) = 'owner'/)
+  assert.match(sql, /current_user_role\(\)\) = 'employee'[\s\S]*role IN \('customer', 'employee'\)/)
+  assert.doesNotMatch(sql, /OR public\.is_staff\(\)/)
+})
+
+test('journal drizzle mencantumkan migration 0010-0013', () => {
   const journal = JSON.parse(read('drizzle/meta/_journal.json'))
   const tags = journal.entries.map((entry) => entry.tag)
 
@@ -98,9 +107,16 @@ test('journal drizzle mencantumkan migration 0010-0012', () => {
     '0010_harden_transaction_write_access',
     '0011_harden_owner_dashboard_authorization',
     '0012_harden_profile_role_assignment',
+    '0013_scope_profile_reads_by_role',
   ]) {
     assert.ok(tags.includes(tag), `${tag} belum terdaftar di journal`)
   }
+})
+
+test('kegagalan query memakai status berdasarkan SQLSTATE, default internal 500', () => {
+  const authz = read('src/lib/server/authz.server.js')
+  assert.match(authz, /resolveErrorStatus\(error\.code\) \?\? 500/)
+  assert.doesNotMatch(authz, /export function throwIfError\([^\n]*status = 400/)
 })
 
 test('tidak ada password bersama yang diketahui pada source dan script', () => {

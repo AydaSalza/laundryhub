@@ -2,6 +2,7 @@ import '@tanstack/react-start/server-only'
 
 import { hasAllowedRole } from '../../lib/authz-policy.js'
 import { getSupabaseServerClient } from '../../../lib/supabase-server.js'
+import { resolveErrorStatus } from './rpc-error-status.js'
 
 /** Error yang aman dikirim ke frontend (tanpa detail query/internal). */
 export class ApiError extends Error {
@@ -62,7 +63,7 @@ export async function requireRole(...allowedRoles) {
   return session
 }
 
-export function throwIfError(error, message = 'Operasi database gagal', status = 400) {
+export function throwIfError(error, message = 'Operasi database gagal', status) {
   if (!error) return
-  throw new ApiError(message, status)
+  throw new ApiError(message, status ?? resolveErrorStatus(error.code) ?? 500)
 }
