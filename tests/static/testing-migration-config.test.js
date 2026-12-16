@@ -1,6 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -8,7 +14,7 @@ import { fileURLToPath } from 'node:url'
 import {
   loadTestingDatabaseUrl,
   validateTestingDatabaseUrl,
-} from '../../drizzle.testing.config.mjs'
+} from '../../drizzle.testing-env.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 
@@ -75,12 +81,26 @@ test('invalid or non-PostgreSQL URLs are rejected', () => {
 })
 
 test('config imports safely and contains the expected testing-only configuration', async () => {
-  const config = (await import('../../drizzle.testing.config.mjs')).default
+  const envFile = path.join(root, '.env.testing')
+  const previous = existsSync(envFile) ? readFileSync(envFile, 'utf8') : null
+  if (previous === null) {
+    writeFileSync(
+      envFile,
+      'MIGRATION_DATABASE_URL=postgresql://tester:pass@db.example.test:5432/laundryhub_test\n',
+    )
+  }
 
-  assert.equal(config.dialect, 'postgresql')
-  assert.equal(config.schema, './db/schema/*.js')
-  assert.equal(config.out, './drizzle')
-  assert.equal(new URL(config.dbCredentials.url).protocol, 'postgresql:')
+  try {
+    const config = (await import('../../drizzle.testing.config.mjs')).default
+
+    assert.equal(config.dialect, 'postgresql')
+    assert.equal(config.schema, './db/schema/*.js')
+    assert.equal(config.out, './drizzle')
+    assert.equal(new URL(config.dbCredentials.url).protocol, 'postgresql:')
+  } finally {
+    if (previous === null) rmSync(envFile, { force: true })
+    else writeFileSync(envFile, previous)
+  }
 })
 
 test('package script explicitly selects the testing config', async () => {
