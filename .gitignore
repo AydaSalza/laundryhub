@@ -37,6 +37,7 @@ test-results/
 
 
 .venv/
+.laundryhub/
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
@@ -54,3 +55,4 @@ users.csv
 .env*
 
 ui.md
+example/

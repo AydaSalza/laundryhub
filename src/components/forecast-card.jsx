@@ -1,272 +1,141 @@
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
+
 import { useQuery } from '@tanstack/react-query'
-import { RefreshCw, TrendingUp } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
+
+import { Card } from '@/components/ui'
 import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts'
+  buildForecastChartData,
+  buildForecastSparklineData,
+} from '@/lib/forecast-chart'
+import {
+  formatForecastDate,
+  formatForecastMediumDate,
+  formatForecastNumber,
+  formatForecastShortDate,
+} from '@/lib/forecast-format'
 
-import { Badge, Card } from '@/components/ui'
+// Recharts cukup besar, jadi modul grafik baru diunduh saat kartu mendekati
+// viewport. Placeholder memakai tinggi yang sama dengan grafik akhir.
+const ForecastComparisonChart = lazy(() =>
+  import('@/components/forecast-comparison-chart').then((mod) => ({
+    default: mod.ForecastComparisonChart,
+  })),
+)
 
-const numberFormatter = new Intl.NumberFormat('id-ID')
-
-const longDateFormatter = new Intl.DateTimeFormat('id-ID', {
-  timeZone: 'Asia/Jakarta',
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-})
-
-const shortDateFormatter = new Intl.DateTimeFormat('id-ID', {
-  timeZone: 'Asia/Jakarta',
-  day: '2-digit',
-  month: 'short',
-})
-
-function formatNumber(value) {
-  return numberFormatter.format(Number(value) || 0)
-}
-
-function parseCalendarDate(value) {
-  if (!value) return null
-  const date = new Date(`${value}T00:00:00+07:00`)
-  return Number.isNaN(date.getTime()) ? null : date
-}
-
-function formatDate(value) {
-  if (!value) return '-'
-  const date = parseCalendarDate(value)
-  return date ? longDateFormatter.format(date) : value
-}
-
-function formatShortDate(value) {
-  if (!value) return '-'
-  const date = parseCalendarDate(value)
-  return date ? shortDateFormatter.format(date) : value
-}
+const ForecastSparkline = lazy(() =>
+  import('@/components/forecast-sparkline').then((mod) => ({
+    default: mod.ForecastSparkline,
+  })),
+)
 
 async function fetchForecast() {
   const response = await fetch('/api/forecast', {
     cache: 'no-store',
   })
 
-  const result = await response.json()
+  const result = await response.json().catch(() => null)
 
-  if (!response.ok || result.status !== 'success') {
+  if (!response.ok || !result || result.status !== 'success') {
     throw new Error(
-      result.message || 'Gagal mengambil data prediksi pesanan.',
+      result?.message || 'Gagal mengambil data prediksi pesanan.',
     )
   }
 
   return result
 }
 
-function ModelDot({ cx, cy, r = 3, color, strokeWidth = 0 }) {
-  if (cx == null || cy == null) return null
-  return (
-    <circle
-      cx={cx}
-      cy={cy}
-      r={r}
-      fill={color}
-      stroke={strokeWidth > 0 ? 'var(--color-surface)' : 'none'}
-      strokeWidth={strokeWidth}
-    />
-  )
-}
-
-function createModelDot(dataKey, color, { active = false } = {}) {
-  return function renderDot(props) {
-    const { cx, cy, payload } = props
-    if (
-      !payload ||
-      payload.isAnchor ||
-      payload[dataKey] == null ||
-      cx == null ||
-      cy == null
-    ) {
-      return null
-    }
-
+// Kerangka memakai teks asli untuk bagian yang tidak bergantung data (judul,
+// label, catatan), jadi teks terbesar di kartu tetap muncul lebih dulu. Bagian
+// yang menunggu data memakai blok abu-abu setinggi nilai akhirnya.
+function ForecastCardLoading({ compact = false }) {
+  if (compact) {
     return (
-      <ModelDot
-        cx={cx}
-        cy={cy}
-        r={active ? 5 : 3}
-        color={color}
-        strokeWidth={active ? 2 : 0}
-      />
-    )
-  }
-}
-
-function ForecastTooltip({ active, payload }) {
-  if (!active || !payload?.length) return null
-
-  const row = payload[0]?.payload
-  if (!row) return null
-
-  const items = []
-
-  if (row.actual != null) {
-    items.push({
-      key: 'actual',
-      label: 'Aktual',
-      value: row.actual,
-      dotClass: 'bg-forecast-actual',
-    })
-  }
-
-  if (shouldShowModelsInTooltip(row)) {
-    items.push(
-      {
-        key: 'ridge',
-        label: 'Ridge Baseline',
-        value: row.ridge,
-        dotClass: 'bg-forecast-ridge',
-      },
-      {
-        key: 'weighted',
-        label: 'Weighted Ridge',
-        value: row.weightedRidge,
-        dotClass: 'bg-forecast-weighted',
-      },
-    )
-  }
-
-  if (items.length === 0) return null
-
-  return (
-    <div
-      className="min-w-44 rounded-lg border border-line bg-surface p-3"
-      style={{ boxShadow: 'var(--shadow-overlay)' }}
-    >
-      <p className="text-xs font-bold text-ink">{formatDate(row.date)}</p>
-      <ul className="mt-2 space-y-1.5">
-        {items.map((item) => (
-          <li
-            key={item.key}
-            className="flex items-center justify-between gap-4 text-xs"
-          >
-            <span className="flex items-center gap-2 font-semibold text-muted">
-              <span
-                aria-hidden="true"
-                className={`size-2 shrink-0 rounded-full ${item.dotClass}`}
-              />
-              {item.label}
-            </span>
-            <span className="font-bold tabular-nums text-ink">
-              {formatNumber(item.value)} pesanan
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
-}
-
-<<<<<<< HEAD
-function ForecastComparisonChart({ data, rangeLabel }) {
-  const hasActual = data.some((row) => row.actual != null)
-  const hasValues = data.some(
-    (row) =>
-      row.actual != null || row.ridge != null || row.weightedRidge != null,
-  )
-
+      <Card className="p-5 py-4" aria-busy="true">
+        <p role="status" className="sr-only">
           Memuat prediksi pesanan...
         </p>
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <TrendingUp aria-hidden="true" className="size-5 text-brand" />
-              <h2 className="font-bold text-ink">Prediksi Pesanan</h2>
-            </div>
-            <p className="mt-1 text-sm text-muted">Perkiraan pesanan berikutnya</p>
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="min-w-0 shrink-0">
+            <p className="text-xs font-semibold text-muted">
+              Perkiraan pesanan besok
+            </p>
+            <span className="mt-2 block h-8 w-32 rounded bg-surface-subtle" />
+            <span className="mt-2 block h-4 w-48 max-w-full rounded bg-surface-subtle" />
           </div>
-          <Badge tone="warning" size="compact">
-            Simulasi
-          </Badge>
+          <span
+            aria-hidden="true"
+            className="block h-[76px] w-full min-w-0 flex-1 rounded-lg bg-surface-subtle/60 md:max-w-md"
+          />
+          <span
+            aria-hidden="true"
+            className="block size-10 shrink-0 rounded-lg bg-surface-subtle"
+          />
         </div>
-        <div className="mt-4 flex items-end justify-between gap-3">
-          <div>
-            <span className="block h-9 w-16 rounded bg-surface-subtle" />
-            <p className="mt-1 text-sm text-muted">Pesanan diperkirakan</p>
-          </div>
-          <span className="block size-10 rounded-lg bg-surface-subtle" />
-        </div>
-        <p className="mt-3 text-xs text-muted">
-          Data yang digunakan masih berupa data simulasi.
-        </p>
       </Card>
->>>>>>> f0b5a9deb45c45e6dc06dfccb71b63ce8d1c4071
     )
   }
 
   return (
-    <Card className="p-4 sm:p-6" aria-busy="true">
+    <section
+      aria-label="Prediksi pesanan laundry"
+      aria-busy="true"
+      className="min-w-0"
+    >
       <p role="status" className="sr-only">
         Memuat prediksi pesanan...
       </p>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <TrendingUp aria-hidden="true" className="size-5 text-brand" />
-            <h2 className="text-lg font-bold text-ink">
-              Prediksi Pesanan Laundry
-            </h2>
-          </div>
-          <p className="mt-1 text-sm text-muted">
-            Perkiraan jumlah pesanan untuk hari berikutnya berdasarkan data
-            historis.
+        <div className="min-w-0">
+          <h2 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">
+            Prediksi Pesanan Laundry
+          </h2>
+          <p className="mt-1 max-w-2xl text-sm text-muted">
+            Perbandingan prediksi pesanan laundry berdasarkan data historis.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Badge tone="warning">Simulasi data sintetis</Badge>
-          <span className="block size-10 shrink-0 rounded-lg bg-surface-subtle" />
-        </div>
+        <span className="block size-10 shrink-0 rounded-lg bg-surface-subtle" />
       </div>
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-2">
-        {[
-          ['Prediksi utama (Ridge Baseline)', 'Model utama yang digunakan'],
-          ['Prediksi alternatif (Weighted Ridge)', 'Model pembanding'],
-        ].map(([label, description]) => (
-          <div key={label} className="rounded-xl border border-line bg-canvas p-4">
-            <p className="text-sm text-muted">{label}</p>
-            <span className="mt-2 block h-9 w-24 rounded bg-surface-subtle" />
-            <p className="mt-1 text-xs text-muted">{description}</p>
-          </div>
-        ))}
-      </div>
-
-      <div className="mt-5 grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
-        {[
-          ['Tanggal prediksi', 'Data historis terbaru'],
-          ['Data yang dianalisis', 'Riwayat pesanan'],
-        ].map(([label, description]) => (
-          <div key={label} className="flex items-start gap-3">
-            <span className="mt-0.5 size-5 shrink-0 rounded bg-surface-subtle" />
-            <div>
-              <p className="text-xs font-medium text-muted">{label}</p>
-              <span className="mt-1 block h-5 w-36 rounded bg-surface-subtle" />
-              <p className="mt-1 text-xs text-muted">{description}</p>
+      <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <Card className="flex min-w-0 flex-col p-5 sm:p-6 lg:col-span-8">
+          <div className="flex items-start justify-between gap-3 border-b border-line pb-3">
+            <div className="min-w-0">
+              <span className="block h-6 w-48 rounded bg-surface-subtle" />
+              <div className="mt-2.5 flex gap-5">
+                <span className="h-3 w-24 rounded bg-surface-subtle" />
+                <span className="h-3 w-28 rounded bg-surface-subtle" />
+              </div>
             </div>
+            <span className="block h-5 w-24 shrink-0 rounded bg-surface-subtle" />
           </div>
-        ))}
-      </div>
+          <span className="mt-4 block h-72 rounded-lg bg-surface-subtle/60 sm:h-[320px]" />
+        </Card>
 
-      <div className="mt-5 rounded-xl border border-line p-4">
-        <h3 className="text-sm font-bold text-ink">Sumber data pesanan</h3>
-        <div className="mt-3 grid grid-cols-3 gap-3">
-          {['Historis', 'Sintetis', 'Website'].map((label) => (
-            <div key={label}>
-              <p className="text-xs text-muted">{label}</p>
-              <span className="mt-1 block h-5 w-10 rounded bg-surface-subtle" />
-            </div>
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-4">
+          {[
+            ['Ridge Baseline', 'Model utama', 'bg-forecast-ridge'],
+            ['Weighted Ridge', 'Model pembanding', 'bg-forecast-weighted'],
+          ].map(([name, role, dotClass]) => (
+            <Card
+              key={name}
+              className="flex flex-1 flex-col justify-between p-5"
+            >
+              <div className="flex items-start gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className={`mt-1.5 size-2.5 shrink-0 rounded-full ${dotClass}`}
+                />
+                <div>
+                  <p className="text-sm font-bold text-ink">{name}</p>
+                  <p className="mt-0.5 text-xs text-muted">{role}</p>
+                </div>
+              </div>
+              <div className="mt-5">
+                <span className="block h-10 w-24 rounded bg-surface-subtle" />
+                <span className="mt-2 block h-3 w-36 rounded bg-surface-subtle" />
+              </div>
+            </Card>
           ))}
         </div>
       </div>
@@ -275,7 +144,7 @@ function ForecastComparisonChart({ data, rangeLabel }) {
         Catatan: Hasil prediksi ini masih berupa simulasi menggunakan data
         sintetis dan belum menggambarkan kondisi operasional UMKM sebenarnya.
       </p>
-    </Card>
+    </section>
   )
 }
 
@@ -295,53 +164,46 @@ function ForecastCardUnavailable({ compact = false, onRetry }) {
 
   if (compact) {
     return (
-      <Card className="p-4 sm:p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <TrendingUp aria-hidden="true" className="size-5 text-brand" />
-              <h2 className="font-bold text-ink">Prediksi Pesanan</h2>
-            </div>
-            <p className="mt-1 text-sm text-muted">Perkiraan pesanan berikutnya</p>
+      <Card className="p-5 py-4">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-muted">
+              Perkiraan pesanan besok
+            </p>
+            <p className="mt-1 text-sm font-semibold text-warning-on-container">
+              Prediksi belum bisa dimuat
+            </p>
+            <p className="mt-1 text-xs leading-5 text-muted">
+              Layanan prediksi mungkin sedang tidak aktif. Coba lagi beberapa
+              saat lagi.
+            </p>
           </div>
-          <Badge tone="warning" size="compact">
-            Simulasi
-          </Badge>
-        </div>
 
-        <div className="mt-4 rounded-xl border border-warning/30 bg-warning-container p-3">
-          <p className="text-sm font-semibold text-warning-on-container">
-            Prediksi belum bisa dimuat
-          </p>
-          <p className="mt-1 text-xs leading-5 text-warning-on-container">
-            Layanan prediksi mungkin sedang tidak aktif. Coba lagi beberapa saat
-            lagi.
-          </p>
-          {retryButton}
+          <button
+            type="button"
+            onClick={() => onRetry()}
+            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-control px-3 text-xs font-semibold text-ink transition hover:bg-canvas hover:text-brand motion-reduce:transition-none"
+          >
+            <RefreshCw aria-hidden="true" className="size-3.5" />
+            Coba lagi
+          </button>
         </div>
       </Card>
     )
   }
 
   return (
-    <Card className="p-4 sm:p-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <TrendingUp aria-hidden="true" className="size-5 text-brand" />
-            <h2 className="text-lg font-bold text-ink">
-              Prediksi Pesanan Laundry
-            </h2>
-          </div>
-          <p className="mt-1 text-sm text-muted">
-            Perkiraan jumlah pesanan untuk hari berikutnya berdasarkan data
-            historis.
-          </p>
-        </div>
-        <Badge tone="warning">Simulasi data sintetis</Badge>
+    <section aria-label="Prediksi pesanan laundry" className="min-w-0">
+      <div>
+        <h2 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">
+          Prediksi Pesanan Laundry
+        </h2>
+        <p className="mt-1 max-w-2xl text-sm text-muted">
+          Perbandingan prediksi pesanan laundry berdasarkan data historis.
+        </p>
       </div>
 
-      <div className="mt-5 rounded-xl border border-warning/30 bg-warning-container p-4">
+      <Card className="mt-5 border-warning/30 bg-warning-container p-4 sm:p-5">
         <p className="text-sm font-semibold text-warning-on-container">
           Prediksi belum bisa dimuat
         </p>
@@ -350,12 +212,56 @@ function ForecastCardUnavailable({ compact = false, onRetry }) {
           kembali setelah layanan berjalan.
         </p>
         {retryButton}
-      </div>
-    </Card>
+      </Card>
+    </section>
   )
 }
 
-export function ForecastCard({ compact = false }) {
+function LazyForecastComparisonChart({ data, rangeLabel }) {
+  const containerRef = useRef(null)
+  const [shouldLoad, setShouldLoad] = useState(false)
+
+  useEffect(() => {
+    const node = containerRef.current
+    if (!node || shouldLoad) return undefined
+
+    if (typeof IntersectionObserver === 'undefined') {
+      const frame = requestAnimationFrame(() => setShouldLoad(true))
+      return () => cancelAnimationFrame(frame)
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) setShouldLoad(true)
+      },
+      { rootMargin: '300px 0px' },
+    )
+
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [shouldLoad])
+
+  const fallback = (
+    <span
+      aria-hidden="true"
+      className="block h-72 rounded-lg bg-surface-subtle/60 sm:h-[320px]"
+    />
+  )
+
+  return (
+    <div ref={containerRef} className="min-w-0">
+      {shouldLoad ? (
+        <Suspense fallback={fallback}>
+          <ForecastComparisonChart data={data} rangeLabel={rangeLabel} />
+        </Suspense>
+      ) : (
+        fallback
+      )}
+    </div>
+  )
+}
+
+export function ForecastCard({ compact = false, history = [] }) {
   const {
     data,
     isLoading,
@@ -381,34 +287,41 @@ export function ForecastCard({ compact = false }) {
   const ridgePrediction = prediction.ridge ?? 0
   const weightedPrediction = prediction.weighted_ridge ?? 0
   const delta = Number(weightedPrediction) - Number(ridgePrediction)
+  const sparklineData = buildForecastSparklineData({ forecast: data })
 
   if (compact) {
     return (
-      <Card className="p-4 sm:p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <TrendingUp className="size-5 text-brand" />
-              <h2 className="font-bold text-ink">Prediksi Pesanan</h2>
-            </div>
-            {/* Tetap satu baris: blok teks terbesar di layar pertama sebaiknya teks
-                judul halaman yang sudah ada di HTML, bukan nilai yang menunggu data. */}
-            <p className="mt-1 truncate text-sm text-muted">
-              Perkiraan untuk {formatDate(data.forecast_date)}
+      <Card className="p-5 py-4">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="min-w-0 shrink-0">
+            <p className="text-xs font-semibold text-muted">
+              Perkiraan pesanan besok
+            </p>
+            <p className="mt-1 flex items-baseline gap-1.5">
+              <span className="text-2xl font-bold tracking-tight text-ink tabular-nums sm:text-3xl">
+                {formatForecastNumber(ridgePrediction)}
+              </span>
+              <span className="text-sm font-semibold text-muted">pesanan</span>
+            </p>
+            <p className="mt-1 text-xs text-muted sm:text-sm">
+              {formatForecastMediumDate(data.forecast_date)}
             </p>
           </div>
 
-          <Badge tone="warning" size="compact">
-            Simulasi
-          </Badge>
-        </div>
-
-        <div className="mt-4 flex items-end justify-between gap-3">
-          <div>
-            <p className="text-3xl font-bold text-ink tabular-nums">
-              {formatNumber(ridgePrediction)}
-            </p>
-            <p className="text-sm text-muted">Pesanan diperkirakan</p>
+          <div
+            className="min-w-0 flex-1 md:max-w-md"
+            title={data.model_utama ? `Model ${data.model_utama}` : undefined}
+          >
+            <Suspense
+              fallback={
+                <span
+                  aria-hidden="true"
+                  className="block h-[76px] rounded bg-surface-subtle/60"
+                />
+              }
+            >
+              <ForecastSparkline data={sparklineData} />
+            </Suspense>
           </div>
 
           <button
@@ -416,19 +329,15 @@ export function ForecastCard({ compact = false }) {
             onClick={() => refetch()}
             disabled={isFetching}
             aria-label="Perbarui prediksi"
-            className="grid size-10 place-items-center rounded-lg border border-control text-muted transition hover:bg-canvas hover:text-brand disabled:opacity-50"
+            title="Perbarui prediksi"
+            className="grid size-10 shrink-0 self-end place-items-center rounded-lg border border-control text-muted transition hover:bg-canvas hover:text-brand disabled:opacity-50 motion-reduce:transition-none md:self-auto"
           >
             <RefreshCw
-              className={`size-4 ${isFetching ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+              className={`size-4 ${isFetching ? 'animate-spin motion-reduce:animate-none' : ''}`}
             />
           </button>
         </div>
-
-        {/* Satu baris supaya kalimat ini tidak berubah tinggi saat data tiba dan
-            tidak menjadi blok teks terbesar di layar pertama. */}
-        <p className="mt-3 truncate text-xs text-muted">
-          Model {data.model_utama}, data simulasi.
-        </p>
       </Card>
     )
   }
@@ -442,7 +351,7 @@ export function ForecastCard({ compact = false }) {
     : ''
   const rangeLabel =
     firstDate && lastDate
-      ? `${formatShortDate(firstDate)} – ${formatShortDate(lastDate)}${targetYear ? ` ${targetYear}` : ''}`
+      ? `${formatForecastShortDate(firstDate)} – ${formatForecastShortDate(lastDate)}${targetYear ? ` ${targetYear}` : ''}`
       : 'Periode prediksi'
 
   return (
@@ -453,8 +362,9 @@ export function ForecastCard({ compact = false }) {
             Prediksi Pesanan Laundry
           </h2>
           <p className="mt-1 max-w-2xl text-sm text-muted">
-            Perbandingan prediksi pesanan untuk {formatDate(data.forecast_date)}{' '}
-            berdasarkan data hingga {formatDate(data.data_through_date)}
+            Perbandingan prediksi pesanan untuk{' '}
+            {formatForecastDate(data.forecast_date)} berdasarkan data hingga{' '}
+            {formatForecastDate(data.data_through_date)}
           </p>
         </div>
 
@@ -467,6 +377,7 @@ export function ForecastCard({ compact = false }) {
           className="grid size-10 shrink-0 place-items-center self-start rounded-lg border border-control text-muted transition hover:bg-canvas hover:text-brand disabled:opacity-50"
         >
           <RefreshCw
+            aria-hidden="true"
             className={`size-4 ${isFetching ? 'animate-spin motion-reduce:animate-none' : ''}`}
           />
         </button>
@@ -514,7 +425,10 @@ export function ForecastCard({ compact = false }) {
           </div>
 
           <div className="mt-2 min-w-0 flex-1">
-            <ForecastComparisonChart data={chartData} rangeLabel={rangeLabel} />
+            <LazyForecastComparisonChart
+              data={chartData}
+              rangeLabel={rangeLabel}
+            />
           </div>
         </Card>
 
@@ -534,14 +448,14 @@ export function ForecastCard({ compact = false }) {
             <div className="mt-5">
               <p className="flex items-baseline gap-1.5">
                 <span className="text-4xl font-extrabold tracking-tight text-ink tabular-nums">
-                  {formatNumber(ridgePrediction)}
+                  {formatForecastNumber(ridgePrediction)}
                 </span>
                 <span className="text-sm font-semibold text-muted">pesanan</span>
               </p>
               <p className="mt-1.5 text-xs text-muted">
                 Target prediksi{' '}
                 <span className="font-bold text-ink">
-                  {formatDate(data.forecast_date)}
+                  {formatForecastDate(data.forecast_date)}
                 </span>
               </p>
             </div>
@@ -562,7 +476,7 @@ export function ForecastCard({ compact = false }) {
             <div className="mt-5">
               <p className="flex items-baseline gap-1.5">
                 <span className="text-4xl font-extrabold tracking-tight text-ink tabular-nums">
-                  {formatNumber(weightedPrediction)}
+                  {formatForecastNumber(weightedPrediction)}
                 </span>
                 <span className="text-sm font-semibold text-muted">pesanan</span>
               </p>
@@ -578,7 +492,9 @@ export function ForecastCard({ compact = false }) {
                           : 'font-extrabold text-ink'
                       }
                     >
-                      {delta > 0 ? `+${formatNumber(delta)}` : formatNumber(delta)}
+                      {delta > 0
+                        ? `+${formatForecastNumber(delta)}`
+                        : formatForecastNumber(delta)}
                     </strong>{' '}
                     dari model utama
                   </>

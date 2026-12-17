@@ -313,6 +313,15 @@ def forecast_next_day():
             "history_days": len(daily),
             "total_orders": int(orders.shape[0]),
             "orders_by_source": source_counts,
+            # Data harian nyata untuk sparkline kartu prediksi. Field ini hanya
+            # keluaran tambahan; fitur model dan nilai prediksi tidak berubah.
+            "history_series": [
+                {
+                    "date": str(index),
+                    "count": int(row["total_orders"]),
+                }
+                for index, row in daily.tail(7).iterrows()
+            ],
             "prediction": {
                 "ridge_raw": round(ridge_raw, 3),
                 "ridge": ridge_prediction,

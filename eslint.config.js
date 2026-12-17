@@ -17,6 +17,7 @@ export default defineConfig([
     '**/routeTree.gen.*',
     // Virtual environment Python untuk layanan forecasting.
     '**/.venv',
+    '.laundryhub',
     // Tooling agen lokal, bukan kode aplikasi.
     '.opencode',
     '.impeccable',

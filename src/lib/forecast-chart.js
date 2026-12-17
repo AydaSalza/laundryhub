@@ -93,3 +93,63 @@ export function shouldShowModelsInTooltip(row) {
       !row.isAnchor,
   )
 }
+
+/**
+ * Menyusun data sparkline ringkas untuk kartu prediksi dashboard karyawan.
+ *
+ * Sumber historis diutamakan dari `history_series` yang dikirim layanan
+ * forecasting (agregat harian nyata). Bila tidak tersedia, dipakai
+ * `comparison_series` atau prop `history`. Titik target ditambahkan dari
+ * prediksi model utama dan ditandai `isForecast`. Tidak ada data yang dikarang:
+ * tanpa histori, grafik hanya berisi titik target.
+ */
+export function buildForecastSparklineData({
+  forecast,
+  history = [],
+  limit = 5,
+}) {
+  const forecastDate = forecast?.forecast_date
+  if (!forecastDate) return []
+
+  const throughDate = forecast?.data_through_date
+  const series = Array.isArray(forecast?.history_series)
+    ? forecast.history_series
+    : Array.isArray(forecast?.comparison_series)
+      ? forecast.comparison_series
+          .filter((row) => row && row.actual != null)
+          .map((row) => ({ date: row.date, count: row.actual }))
+      : []
+
+  const source = (series.length > 0 ? series : Array.isArray(history) ? history : [])
+    .filter(
+      (row) =>
+        row &&
+        typeof row.date === 'string' &&
+        row.date &&
+        row.date !== forecastDate &&
+        (!throughDate || row.date <= throughDate),
+    )
+    .map((row) => ({
+      date: row.date,
+      count: toCount(row.count),
+    }))
+    .filter((row) => row.count != null)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-Math.max(0, limit))
+
+  const prediction = forecast?.prediction ?? {}
+  const targetCount = toCount(prediction.ridge) ?? 0
+
+  return [
+    ...source.map((row) => ({
+      date: row.date,
+      count: row.count,
+      isForecast: false,
+    })),
+    {
+      date: forecastDate,
+      count: targetCount,
+      isForecast: true,
+    },
+  ]
+}
