@@ -1,32 +1,56 @@
-
 import { useQuery } from '@tanstack/react-query'
+import { RefreshCw, TrendingUp } from 'lucide-react'
 import {
-  CalendarDays,
-  Database,
-  RefreshCw,
-  TrendingUp,
-} from 'lucide-react'
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
 
 import { Badge, Card, ErrorState, LoadingState } from '@/components/ui'
+import {
+  buildForecastChartData,
+  shouldShowModelsInTooltip,
+} from '@/lib/forecast-chart'
 
 const numberFormatter = new Intl.NumberFormat('id-ID')
+
+const longDateFormatter = new Intl.DateTimeFormat('id-ID', {
+  timeZone: 'Asia/Jakarta',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+})
+
+const shortDateFormatter = new Intl.DateTimeFormat('id-ID', {
+  timeZone: 'Asia/Jakarta',
+  day: '2-digit',
+  month: 'short',
+})
 
 function formatNumber(value) {
   return numberFormatter.format(Number(value) || 0)
 }
 
+function parseCalendarDate(value) {
+  if (!value) return null
+  const date = new Date(`${value}T00:00:00+07:00`)
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
 function formatDate(value) {
   if (!value) return '-'
+  const date = parseCalendarDate(value)
+  return date ? longDateFormatter.format(date) : value
+}
 
-  const date = new Date(`${value}T00:00:00`)
-
-  if (Number.isNaN(date.getTime())) return value
-
-  return new Intl.DateTimeFormat('id-ID', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).format(date)
+function formatShortDate(value) {
+  if (!value) return '-'
+  const date = parseCalendarDate(value)
+  return date ? shortDateFormatter.format(date) : value
 }
 
 async function fetchForecast() {
@@ -45,22 +69,237 @@ async function fetchForecast() {
   return result
 }
 
-function ForecastValue({ label, value, description }) {
+function ModelDot({ cx, cy, r = 3, color, strokeWidth = 0 }) {
+  if (cx == null || cy == null) return null
   return (
-    <div className="rounded-xl border border-line bg-canvas p-4">
-      <p className="text-sm font-medium text-muted">{label}</p>
-      <p className="mt-2 text-3xl font-bold tracking-tight text-ink tabular-nums">
-        {formatNumber(value)}
-        <span className="ml-1 text-sm font-medium text-muted">pesanan</span>
-      </p>
-      {description ? (
-        <p className="mt-1 text-xs text-muted">{description}</p>
-      ) : null}
+    <circle
+      cx={cx}
+      cy={cy}
+      r={r}
+      fill={color}
+      stroke={strokeWidth > 0 ? 'var(--color-surface)' : 'none'}
+      strokeWidth={strokeWidth}
+    />
+  )
+}
+
+function createModelDot(dataKey, color, { active = false } = {}) {
+  return function renderDot(props) {
+    const { cx, cy, payload } = props
+    if (
+      !payload ||
+      payload.isAnchor ||
+      payload[dataKey] == null ||
+      cx == null ||
+      cy == null
+    ) {
+      return null
+    }
+
+    return (
+      <ModelDot
+        cx={cx}
+        cy={cy}
+        r={active ? 5 : 3}
+        color={color}
+        strokeWidth={active ? 2 : 0}
+      />
+    )
+  }
+}
+
+function ForecastTooltip({ active, payload }) {
+  if (!active || !payload?.length) return null
+
+  const row = payload[0]?.payload
+  if (!row) return null
+
+  const items = []
+
+  if (row.actual != null) {
+    items.push({
+      key: 'actual',
+      label: 'Aktual',
+      value: row.actual,
+      dotClass: 'bg-forecast-actual',
+    })
+  }
+
+  if (shouldShowModelsInTooltip(row)) {
+    items.push(
+      {
+        key: 'ridge',
+        label: 'Ridge Baseline',
+        value: row.ridge,
+        dotClass: 'bg-forecast-ridge',
+      },
+      {
+        key: 'weighted',
+        label: 'Weighted Ridge',
+        value: row.weightedRidge,
+        dotClass: 'bg-forecast-weighted',
+      },
+    )
+  }
+
+  if (items.length === 0) return null
+
+  return (
+    <div
+      className="min-w-44 rounded-lg border border-line bg-surface p-3"
+      style={{ boxShadow: 'var(--shadow-overlay)' }}
+    >
+      <p className="text-xs font-bold text-ink">{formatDate(row.date)}</p>
+      <ul className="mt-2 space-y-1.5">
+        {items.map((item) => (
+          <li
+            key={item.key}
+            className="flex items-center justify-between gap-4 text-xs"
+          >
+            <span className="flex items-center gap-2 font-semibold text-muted">
+              <span
+                aria-hidden="true"
+                className={`size-2 shrink-0 rounded-full ${item.dotClass}`}
+              />
+              {item.label}
+            </span>
+            <span className="font-bold tabular-nums text-ink">
+              {formatNumber(item.value)} pesanan
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
 
-export function ForecastCard({ compact = false }) {
+function ForecastComparisonChart({ data, rangeLabel }) {
+  const hasActual = data.some((row) => row.actual != null)
+  const hasValues = data.some(
+    (row) =>
+      row.actual != null || row.ridge != null || row.weightedRidge != null,
+  )
+
+  if (!hasValues) {
+    return (
+      <p className="flex min-h-64 items-center justify-center text-center text-sm text-muted">
+        Belum ada data untuk membandingkan model prediksi.
+      </p>
+    )
+  }
+
+  return (
+    <>
+      <div
+        className="h-72 min-w-0 sm:h-[320px]"
+        role="img"
+        aria-label={`Perbandingan model prediksi Ridge Baseline dan Weighted Ridge, ${rangeLabel}`}
+      >
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart
+            data={data}
+            margin={{ top: 12, right: 8, left: 0, bottom: 0 }}
+          >
+            <CartesianGrid stroke="var(--color-line)" vertical={false} />
+            <XAxis
+              dataKey="date"
+              tickFormatter={formatShortDate}
+              tick={{ fill: 'var(--color-muted)', fontSize: 12 }}
+              axisLine={false}
+              tickLine={false}
+              minTickGap={14}
+            />
+            <YAxis
+              tickFormatter={(value) => String(Math.round(Number(value)))}
+              tick={{ fill: 'var(--color-muted)', fontSize: 12 }}
+              axisLine={false}
+              tickLine={false}
+              width={36}
+              allowDecimals={false}
+            />
+            <Tooltip
+              content={<ForecastTooltip />}
+              cursor={{ stroke: '#cbd5e1', strokeWidth: 1 }}
+              wrapperStyle={{ outline: 'none' }}
+            />
+            {hasActual ? (
+              <Line
+                type="monotone"
+                dataKey="actual"
+                name="Aktual"
+                stroke="var(--color-forecast-actual)"
+                strokeWidth={2}
+                strokeDasharray="4 4"
+                dot={{ r: 2.5, fill: 'var(--color-forecast-actual)', strokeWidth: 0 }}
+                activeDot={{
+                  r: 4,
+                  fill: 'var(--color-forecast-actual)',
+                  stroke: 'var(--color-surface)',
+                  strokeWidth: 2,
+                }}
+                connectNulls={false}
+                isAnimationActive={false}
+              />
+            ) : null}
+            <Line
+              type="monotone"
+              dataKey="ridge"
+              name="Ridge Baseline"
+              stroke="var(--color-forecast-ridge)"
+              strokeWidth={2.5}
+              dot={createModelDot('ridge', 'var(--color-forecast-ridge)')}
+              activeDot={createModelDot('ridge', 'var(--color-forecast-ridge)', {
+                active: true,
+              })}
+              connectNulls={false}
+              isAnimationActive={false}
+            />
+            <Line
+              type="monotone"
+              dataKey="weightedRidge"
+              name="Weighted Ridge"
+              stroke="var(--color-forecast-weighted)"
+              strokeWidth={2.5}
+              dot={createModelDot(
+                'weightedRidge',
+                'var(--color-forecast-weighted)',
+              )}
+              activeDot={createModelDot(
+                'weightedRidge',
+                'var(--color-forecast-weighted)',
+                { active: true },
+              )}
+              connectNulls={false}
+              isAnimationActive={false}
+            />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+      <ul className="sr-only" aria-label="Rincian prediksi per tanggal">
+        {data.map((row) => {
+          const entries = []
+          if (row.actual != null) {
+            entries.push(`aktual ${formatNumber(row.actual)} pesanan`)
+          }
+          if (shouldShowModelsInTooltip(row)) {
+            entries.push(
+              `Ridge Baseline ${formatNumber(row.ridge)} pesanan`,
+              `Weighted Ridge ${formatNumber(row.weightedRidge)} pesanan`,
+            )
+          }
+          if (entries.length === 0) return null
+          return (
+            <li key={row.date}>
+              {formatDate(row.date)}: {entries.join(', ')}
+            </li>
+          )
+        })}
+      </ul>
+    </>
+  )
+}
+
+export function ForecastCard({ compact = false, history = [] }) {
   const {
     data,
     isLoading,
@@ -91,8 +330,7 @@ export function ForecastCard({ compact = false }) {
   const prediction = data.prediction ?? {}
   const ridgePrediction = prediction.ridge ?? 0
   const weightedPrediction = prediction.weighted_ridge ?? 0
-
-  const sourceCounts = data.orders_by_source ?? {}
+  const delta = Number(weightedPrediction) - Number(ridgePrediction)
 
   if (compact) {
     return (
@@ -142,105 +380,159 @@ export function ForecastCard({ compact = false }) {
     )
   }
 
+  const chartData = buildForecastChartData({ forecast: data, history })
+  const hasActual = chartData.some((row) => row.actual != null)
+  const firstDate = chartData[0]?.date
+  const lastDate = chartData[chartData.length - 1]?.date
+  const targetYear = data.forecast_date
+    ? String(data.forecast_date).slice(0, 4)
+    : ''
+  const rangeLabel =
+    firstDate && lastDate
+      ? `${formatShortDate(firstDate)} – ${formatShortDate(lastDate)}${targetYear ? ` ${targetYear}` : ''}`
+      : 'Periode prediksi'
+
   return (
-    <Card className="p-4 sm:p-6">
+    <section aria-label="Prediksi pesanan laundry" className="min-w-0">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <TrendingUp className="size-5 text-brand" />
-            <h2 className="text-lg font-bold text-ink">
-              Prediksi Pesanan Laundry
-            </h2>
-          </div>
-          <p className="mt-1 text-sm text-muted">
-            Perkiraan jumlah pesanan untuk hari berikutnya berdasarkan data
-            historis.
+        <div className="min-w-0">
+          <h2 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">
+            Prediksi Pesanan Laundry
+          </h2>
+          <p className="mt-1 max-w-2xl text-sm text-muted">
+            Perbandingan prediksi pesanan untuk {formatDate(data.forecast_date)}{' '}
+            berdasarkan data hingga {formatDate(data.data_through_date)}
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Badge tone="warning">Simulasi data sintetis</Badge>
-          <button
-            type="button"
-            onClick={() => refetch()}
-            disabled={isFetching}
-            aria-label="Perbarui prediksi"
-            title="Perbarui prediksi"
-            className="grid size-10 shrink-0 place-items-center rounded-lg border border-control text-muted transition hover:bg-canvas hover:text-brand disabled:opacity-50"
-          >
-            <RefreshCw
-              className={`size-4 ${isFetching ? 'animate-spin' : ''}`}
-            />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => refetch()}
+          disabled={isFetching}
+          aria-label="Perbarui prediksi"
+          title="Perbarui prediksi"
+          className="grid size-10 shrink-0 place-items-center self-start rounded-lg border border-control text-muted transition hover:bg-canvas hover:text-brand disabled:opacity-50"
+        >
+          <RefreshCw
+            className={`size-4 ${isFetching ? 'animate-spin motion-reduce:animate-none' : ''}`}
+          />
+        </button>
       </div>
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-2">
-        <ForecastValue
-          label="Prediksi utama (Ridge Baseline)"
-          value={ridgePrediction}
-          description="Model utama yang digunakan"
-        />
-
-        <ForecastValue
-          label="Prediksi alternatif (Weighted Ridge)"
-          value={weightedPrediction}
-          description="Model pembanding"
-        />
-      </div>
-
-      <div className="mt-5 grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
-        <div className="flex items-start gap-3">
-          <CalendarDays className="mt-0.5 size-5 text-muted" />
-          <div>
-            <p className="text-xs font-medium text-muted">Tanggal prediksi</p>
-            <p className="mt-1 text-sm font-semibold text-ink">
-              {formatDate(data.forecast_date)}
-            </p>
-            <p className="mt-1 text-xs text-muted">
-              Data tersedia sampai {formatDate(data.data_through_date)}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-start gap-3">
-          <Database className="mt-0.5 size-5 text-muted" />
-          <div>
-            <p className="text-xs font-medium text-muted">Data yang dianalisis</p>
-            <p className="mt-1 text-sm font-semibold text-ink">
-              {formatNumber(data.total_orders)} pesanan
-            </p>
-            <p className="mt-1 text-xs text-muted">
-              {formatNumber(data.history_days)} hari data historis
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-5 rounded-xl border border-line p-4">
-        <h3 className="text-sm font-bold text-ink">Sumber data pesanan</h3>
-
-        <div className="mt-3 grid grid-cols-3 gap-3">
-          <div>
-            <p className="text-xs text-muted">Historis</p>
-            <p className="mt-1 font-bold text-ink tabular-nums">
-              {formatNumber(sourceCounts.historical)}
-            </p>
+      <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <Card className="flex min-w-0 flex-col p-5 sm:p-6 lg:col-span-8">
+          <div className="flex items-start justify-between gap-3 border-b border-line pb-3">
+            <div className="min-w-0">
+              <h3 className="text-base font-bold text-ink sm:text-lg">
+                Perbandingan Model Prediksi
+              </h3>
+              <div
+                className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1.5"
+                aria-label="Legenda grafik"
+              >
+                {hasActual ? (
+                  <span className="inline-flex items-center gap-2 text-xs font-semibold text-muted">
+                    <span
+                      aria-hidden="true"
+                      className="inline-block w-[22px] border-t-2 border-dashed border-forecast-actual"
+                    />
+                    Aktual
+                  </span>
+                ) : null}
+                <span className="inline-flex items-center gap-2 text-xs font-semibold text-muted">
+                  <span
+                    aria-hidden="true"
+                    className="inline-block h-[3px] w-[22px] rounded-full bg-forecast-ridge"
+                  />
+                  Ridge Baseline
+                </span>
+                <span className="inline-flex items-center gap-2 text-xs font-semibold text-muted">
+                  <span
+                    aria-hidden="true"
+                    className="inline-block h-[3px] w-[22px] rounded-full bg-forecast-weighted"
+                  />
+                  Weighted Ridge
+                </span>
+              </div>
+            </div>
+            <span className="shrink-0 pt-0.5 text-xs text-muted sm:text-sm">
+              {rangeLabel}
+            </span>
           </div>
 
-          <div>
-            <p className="text-xs text-muted">Sintetis</p>
-            <p className="mt-1 font-bold text-ink tabular-nums">
-              {formatNumber(sourceCounts.synthetic)}
-            </p>
+          <div className="mt-2 min-w-0 flex-1">
+            <ForecastComparisonChart data={chartData} rangeLabel={rangeLabel} />
           </div>
+        </Card>
 
-          <div>
-            <p className="text-xs text-muted">Website</p>
-            <p className="mt-1 font-bold text-ink tabular-nums">
-              {formatNumber(sourceCounts.web)}
-            </p>
-          </div>
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-4">
+          <Card className="flex flex-1 flex-col justify-between p-5">
+            <div className="flex items-start gap-2.5">
+              <span
+                aria-hidden="true"
+                className="mt-1.5 size-2.5 shrink-0 rounded-full bg-forecast-ridge"
+              />
+              <div>
+                <p className="text-sm font-bold text-ink">Ridge Baseline</p>
+                <p className="mt-0.5 text-xs text-muted">Model utama</p>
+              </div>
+            </div>
+
+            <div className="mt-5">
+              <p className="flex items-baseline gap-1.5">
+                <span className="text-4xl font-extrabold tracking-tight text-ink tabular-nums">
+                  {formatNumber(ridgePrediction)}
+                </span>
+                <span className="text-sm font-semibold text-muted">pesanan</span>
+              </p>
+              <p className="mt-1.5 text-xs text-muted">
+                Target prediksi{' '}
+                <span className="font-bold text-ink">
+                  {formatDate(data.forecast_date)}
+                </span>
+              </p>
+            </div>
+          </Card>
+
+          <Card className="flex flex-1 flex-col justify-between p-5">
+            <div className="flex items-start gap-2.5">
+              <span
+                aria-hidden="true"
+                className="mt-1.5 size-2.5 shrink-0 rounded-full bg-forecast-weighted"
+              />
+              <div>
+                <p className="text-sm font-bold text-ink">Weighted Ridge</p>
+                <p className="mt-0.5 text-xs text-muted">Model pembanding</p>
+              </div>
+            </div>
+
+            <div className="mt-5">
+              <p className="flex items-baseline gap-1.5">
+                <span className="text-4xl font-extrabold tracking-tight text-ink tabular-nums">
+                  {formatNumber(weightedPrediction)}
+                </span>
+                <span className="text-sm font-semibold text-muted">pesanan</span>
+              </p>
+              <p className="mt-1.5 text-xs text-muted">
+                {delta === 0 ? (
+                  'Sama dengan model utama'
+                ) : (
+                  <>
+                    <strong
+                      className={
+                        delta > 0
+                          ? 'font-extrabold text-forecast-weighted'
+                          : 'font-extrabold text-ink'
+                      }
+                    >
+                      {delta > 0 ? `+${formatNumber(delta)}` : formatNumber(delta)}
+                    </strong>{' '}
+                    dari model utama
+                  </>
+                )}
+              </p>
+            </div>
+          </Card>
         </div>
       </div>
 
@@ -248,6 +540,6 @@ export function ForecastCard({ compact = false }) {
         Catatan: Hasil prediksi ini masih berupa simulasi menggunakan data
         sintetis dan belum menggambarkan kondisi operasional UMKM sebenarnya.
       </p>
-    </Card>
+    </section>
   )
 }

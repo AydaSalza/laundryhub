@@ -107,7 +107,7 @@ export function OwnerDashboard() {
       />
 
       <div className="mb-6">
-        <ForecastCard />
+        <ForecastCard history={dailyOrders} />
       </div>
 
       <motion.section
