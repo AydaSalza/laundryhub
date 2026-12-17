@@ -40,3 +40,5 @@ data-science/**/*.pyc
 data-science/.env
 
 users.csv
+# Python virtual environments
+**/.venv/
