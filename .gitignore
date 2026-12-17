@@ -21,6 +21,7 @@ data/
 coverage/
 playwright-report/
 test-results/
+.lighthouse/
 *.log
 
 # Editor directories and files

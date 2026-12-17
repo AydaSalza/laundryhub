@@ -85,8 +85,8 @@ test('journal registers new forward migrations sequentially', () => {
   )
   const entries = journal.entries
 
-  assert.equal(entries.at(-2).idx, 14)
-  assert.equal(entries.at(-2).tag, '0014_snapshot_order_service_prices')
-  assert.equal(entries.at(-1).idx, 15)
-  assert.equal(entries.at(-1).tag, '0015_reconcile_services_schema')
+  assert.equal(entries.at(-2).idx, 18)
+  assert.equal(entries.at(-2).tag, '0018_grant_scoped_profile_service_writes')
+  assert.equal(entries.at(-1).idx, 19)
+  assert.equal(entries.at(-1).tag, '0019_validate_existing_constraints')
 })

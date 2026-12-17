@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react'
 import {
   ArrowRight,
   Check,
-  CheckCircle2,
   ClipboardList,
   CreditCard,
   Menu,
@@ -120,8 +119,8 @@ function Landing() {
           </Link>
 
           <nav className="hidden items-center gap-7 text-sm font-semibold text-muted md:flex" aria-label="Navigasi utama">
-            <a href="#cara-kerja" className="transition-colors hover:text-ink">Cara kerja</a>
             <a href="#untuk-siapa" className="transition-colors hover:text-ink">Untuk siapa</a>
+            <a href="#cara-kerja" className="transition-colors hover:text-ink">Cara Kerja</a>
             <a href="#mulai" className="transition-colors hover:text-ink">Mulai</a>
           </nav>
 
@@ -155,7 +154,6 @@ function Landing() {
               aria-label="Menu mobile"
             >
               <div className="mx-auto flex max-w-7xl flex-col gap-1 px-5 py-4 text-sm font-semibold">
-                <a href="#cara-kerja" className="rounded-lg px-3 py-3 hover:bg-canvas" onClick={() => setMenuOpen(false)}>Cara kerja</a>
                 <a href="#untuk-siapa" className="rounded-lg px-3 py-3 hover:bg-canvas" onClick={() => setMenuOpen(false)}>Untuk siapa</a>
                 <Link to="/login" className="mt-2 inline-flex min-h-11 items-center justify-center rounded-lg bg-brand px-4 text-white" onClick={() => setMenuOpen(false)}>Masuk ke aplikasi</Link>
               </div>
@@ -172,7 +170,6 @@ function Landing() {
             animate="show"
             className="max-w-2xl"
           >
-            <motion.p variants={fadeUp} className="mb-5 text-sm font-bold uppercase tracking-[.16em] text-brand">Operasional laundry yang lebih jelas</motion.p>
             <motion.h1 variants={fadeUp} className="max-w-3xl text-4xl font-bold leading-[1.08] tracking-[-.04em] text-ink sm:text-5xl lg:text-[4.25rem]">
               Semua pesanan bergerak dalam satu alur.
             </motion.h1>
@@ -191,10 +188,6 @@ function Landing() {
                 </a>
               </motion.div>
             </motion.div>
-            <motion.div variants={fadeUp} className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted">
-              <span className="inline-flex items-center gap-2"><CheckCircle2 aria-hidden="true" className="size-4 text-success" /> Data order tersusun</span>
-              <span className="inline-flex items-center gap-2"><CheckCircle2 aria-hidden="true" className="size-4 text-success" /> Status mudah dipantau</span>
-            </motion.div>
           </motion.div>
 
           <motion.div
@@ -209,7 +202,6 @@ function Landing() {
             <div className="relative rounded-[1.75rem] border border-line bg-surface p-3 shadow-[0_24px_70px_rgba(15,23,42,.10)] sm:p-5">
               <div className="flex items-center justify-between border-b border-line px-2 pb-4">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[.14em] text-muted">Ringkasan hari ini</p>
                   <p className="mt-1 text-lg font-bold tracking-tight">Alur kerja laundry</p>
                 </div>
                 <span className="grid size-10 place-items-center rounded-lg bg-brand-container text-brand-on-container"><ClipboardList aria-hidden="true" className="size-5" /></span>
@@ -257,7 +249,6 @@ function Landing() {
                 whileInView="show"
                 viewport={{ once: true, margin: '-80px' }}
               >
-                <p className="text-sm font-bold uppercase tracking-[.16em] text-brand">Satu sistem, tiga sudut pandang</p>
                 <h2 className="mt-3 max-w-md text-3xl font-bold leading-tight tracking-[-.03em] sm:text-4xl">Pilih cara kerja yang paling dekat denganmu.</h2>
                 <p className="mt-4 max-w-md leading-7 text-muted">Setiap peran mendapat informasi yang dibutuhkan tanpa membuat layar terasa penuh.</p>
               </motion.div>
@@ -325,10 +316,8 @@ function Landing() {
             className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end"
           >
             <div>
-              <p className="text-sm font-bold uppercase tracking-[.16em] text-brand">Cara kerja</p>
               <h2 className="mt-3 max-w-xl text-3xl font-bold leading-tight tracking-[-.03em] sm:text-4xl">Dari pakaian diterima sampai siap diambil.</h2>
             </div>
-            <p className="max-w-sm text-sm leading-6 text-muted">Informasi penting tetap dekat dengan keputusan yang harus dibuat tim.</p>
           </motion.div>
           <motion.div
             variants={stagger(0.1)}
@@ -381,7 +370,6 @@ function Landing() {
       <footer className="border-t border-line bg-surface">
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-5 py-6 text-sm text-muted sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">
           <p className="font-semibold text-ink">LaundryHub</p>
-          <p>Alur laundry yang lebih jelas, dari order sampai pembayaran.</p>
         </div>
       </footer>
     </div>

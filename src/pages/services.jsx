@@ -98,6 +98,13 @@ export function ServicesPage() {
         action={<Button icon={Plus} onClick={openCreate}>Tambah layanan</Button>}
       />
 
+      {/* Catatan statis ini tidak bergantung pada data, jadi tampil sejak render
+          pertama dan tidak ikut tergeser saat daftar selesai dimuat. */}
+      <aside className="mb-4 flex items-start gap-3 rounded-xl border border-line bg-surface-subtle p-4 text-sm leading-5 text-muted">
+        <Info aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-brand" />
+        <p>Perubahan tarif dan status berlaku untuk pesanan baru. Pesanan yang sudah tercatat tetap menggunakan harga saat transaksi dibuat.</p>
+      </aside>
+
       {servicesQuery.isLoading ? (
         <LoadingState />
       ) : servicesQuery.isError ? (
@@ -117,11 +124,6 @@ export function ServicesPage() {
               {activeCount} aktif<span aria-hidden="true"> · </span>{services.length - activeCount} nonaktif
             </p>
           </div>
-
-          <aside className="flex items-start gap-3 rounded-xl border border-line bg-surface-subtle p-4 text-sm leading-5 text-muted">
-            <Info aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-brand" />
-            <p>Perubahan tarif dan status berlaku untuk pesanan baru. Pesanan yang sudah tercatat tetap menggunakan harga saat transaksi dibuat.</p>
-          </aside>
 
           <div className="hidden overflow-hidden rounded-xl border border-line bg-surface md:block">
             <div className="overflow-x-auto">

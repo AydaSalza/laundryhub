@@ -69,7 +69,7 @@ export function LoginPreview() {
       aria-labelledby="login-preview-title"
       className="hidden min-w-0 overflow-hidden border-l border-line bg-surface-subtle p-8 lg:flex lg:flex-col lg:justify-between"
     >
-      <div className="flex items-center justify-between gap-4">
+      {/* <div className="flex items-center justify-between gap-4">
         <p className="text-[11px] font-bold uppercase tracking-[.16em] text-ink/70">
           Pratinjau operasional
         </p>
@@ -77,14 +77,13 @@ export function LoginPreview() {
           <span aria-hidden="true" className="size-1.5 rounded-full bg-brand" />
           Contoh tampilan
         </span>
-      </div>
+      </div> */}
 
       <div className="my-7 space-y-7">
         <div>
           <h2
             id="login-preview-title"
-            className="max-w-[22rem] text-[1.65rem] font-bold leading-[1.2] tracking-[-.03em] text-ink"
-          >
+            className="my-8 max-w-[22rem] text-[1.65rem] font-bold leading-[1.2] tracking-[-.03em] text-ink">
             Satu papan untuk setiap tahap cucian.
           </h2>
           <p className="mt-3 max-w-[26rem] text-sm leading-6 text-ink/70">
@@ -233,10 +232,6 @@ export function LoginPreview() {
           </div>
         </div>
       </div>
-
-      <p className="text-[11px] font-semibold text-ink/70">
-        Dipakai owner, karyawan, dan pelanggan.
-      </p>
     </aside>
   )
 }
