@@ -9,6 +9,43 @@ import {
   throwIfError,
 } from '@/lib/server/authz.server'
 
+const PASSWORD_MAX = 72
+const NEW_PASSWORD_MIN = 8
+
+function throwSafeAuthError(error, fallback) {
+  if (!error) return
+
+  const message = error.message ?? ''
+  const code = error.code ?? ''
+
+  if (
+    code === 'same_password' ||
+    /different from the old password|same password/i.test(message)
+  ) {
+    throw new ApiError('Kata sandi baru harus berbeda dari kata sandi saat ini.', 400)
+  }
+
+  if (
+    code === 'weak_password' ||
+    /password.*(weak|least|short|character|easy|pwned)/i.test(message)
+  ) {
+    throw new ApiError('Kata sandi baru terlalu lemah. Gunakan minimal 8 karakter.', 400)
+  }
+
+  if (code === 'over_request_rate_limit' || /rate limit|too many requests/i.test(message)) {
+    throw new ApiError('Terlalu banyak percobaan. Coba lagi beberapa saat lagi.', 429)
+  }
+
+  if (
+    /invalid login credentials/i.test(message) ||
+    code === 'invalid_credentials'
+  ) {
+    throw new ApiError('Kata sandi saat ini salah.', 400)
+  }
+
+  throw new ApiError(fallback, 400)
+}
+
 /** Session + profil pengguna yang sedang login (null bila belum login). */
 export const getSession = createServerFn({ method: 'GET' }).handler(async () => {
   const { user, profile } = await getCurrentSession()
@@ -244,6 +281,57 @@ export const signOut = createServerFn({ method: 'POST' }).handler(async () => {
 
   return { ok: true }
 })
+
+export const changeMyPassword = createServerFn({ method: 'POST' })
+  .validator(
+    z
+      .object({
+        currentPassword: z.string().min(1).max(PASSWORD_MAX),
+        newPassword: z.string().min(NEW_PASSWORD_MIN).max(PASSWORD_MAX),
+        confirmPassword: z.string().min(1).max(PASSWORD_MAX),
+      })
+      .superRefine((value, ctx) => {
+        if (value.newPassword !== value.confirmPassword) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['confirmPassword'],
+            message: 'Konfirmasi kata sandi tidak cocok.',
+          })
+        }
+        if (value.newPassword === value.currentPassword) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['newPassword'],
+            message: 'Kata sandi baru harus berbeda dari kata sandi saat ini.',
+          })
+        }
+      }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase, user } = await requireUser()
+
+    if (!user.email) {
+      throw new ApiError('Akun tidak memiliki email untuk verifikasi.', 400)
+    }
+
+    const { error: verifyError } = await supabase.auth.signInWithPassword({
+      email: user.email,
+      password: data.currentPassword,
+    })
+    if (verifyError) {
+      throwSafeAuthError(verifyError, 'Kata sandi saat ini salah.')
+      throw new ApiError('Kata sandi saat ini salah.', 400)
+    }
+
+    const { error } = await supabase.auth.updateUser({
+      password: data.newPassword,
+    })
+    if (error) {
+      throwSafeAuthError(error, 'Gagal memperbarui kata sandi.')
+    }
+
+    return { ok: true }
+  })
 
 export const updateMyProfile = createServerFn({ method: 'POST' })
   .validator(
