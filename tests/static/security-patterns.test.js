@@ -150,3 +150,85 @@ test('admin client ditandai server-only', () => {
   assert.match(admin, /@tanstack\/react-start\/server-only/)
   assert.match(admin, /SUPABASE_SECRET_KEY/)
 })
+
+const migration0020 = 'drizzle/0020_single_owner_and_oauth_profile.sql'
+
+test('migration 0020 tersedia dan terdaftar di journal', () => {
+  assert.equal(existsSync(path.join(root, migration0020)), true, `${migration0020} tidak ditemukan`)
+
+  const journal = JSON.parse(read('drizzle/meta/_journal.json'))
+  const tags = journal.entries.map((entry) => entry.tag)
+  assert.ok(tags.includes('0020_single_owner_and_oauth_profile'))
+})
+
+test('hanya satu owner dapat ada di database', () => {
+  const sql = read(migration0020)
+  assert.match(
+    sql,
+    /CREATE UNIQUE INDEX IF NOT EXISTS profiles_single_owner_idx\s+ON public\.profiles \(role\)\s+WHERE role = 'owner'/,
+  )
+})
+
+test('trigger profil baru selalu membuat customer dan tidak memakai role metadata', () => {
+  const sql = read(migration0020)
+  const fnBody = sql.slice(sql.indexOf('CREATE OR REPLACE FUNCTION public.handle_new_user()'))
+
+  assert.match(fnBody, /SECURITY DEFINER SET search_path = public, pg_temp/)
+  assert.match(fnBody, /'customer'/)
+  assert.doesNotMatch(fnBody, /raw_user_meta_data\s*->>\s*'role'/)
+  assert.doesNotMatch(fnBody, /NEW\.raw_app_meta_data/)
+})
+
+test('registrasi publik tidak menerima role dari klien', () => {
+  const registration = read('src/lib/api/registration.server-fns.js')
+  const validation = read('src/lib/auth-validation.js')
+
+  assert.doesNotMatch(registration, /data\.role\b/)
+  assert.doesNotMatch(validation, /\brole\s*:\s*z\./)
+  assert.match(registration, /update\(\{ role: 'owner' \}\)/)
+  assert.doesNotMatch(registration, /data\.(is_active|role|owner)\b/)
+})
+
+test('kode setup owner dibandingkan constant-time dan tidak terekspos sebagai VITE_', () => {
+  const registration = read('src/lib/api/registration.server-fns.js')
+  const envExample = read('.env.example')
+
+  assert.match(registration, /timingSafeEqual/)
+  assert.match(registration, /process\.env\.OWNER_SETUP_KEY/)
+  assert.match(registration, /OWNER_SETUP_KEY_MIN/)
+  assert.match(envExample, /^OWNER_SETUP_KEY=/m)
+  assert.match(envExample, /^APP_URL=/m)
+  assert.doesNotMatch(envExample, /VITE_OWNER_SETUP_KEY/)
+  assert.doesNotMatch(envExample, /VITE_APP_URL/)
+  assert.doesNotMatch(registration, /VITE_OWNER_SETUP_KEY|NEXT_PUBLIC_OWNER_SETUP_KEY/)
+})
+
+test('reset password memakai respons generik dan cookie recovery httpOnly', () => {
+  const registration = read('src/lib/api/registration.server-fns.js')
+  const callback = read('src/routes/auth.callback.jsx')
+
+  assert.match(registration, /resetPasswordForEmail/)
+  assert.match(registration, /lh_recovery/)
+  assert.match(registration, /lh_recovery_pending/)
+  assert.match(callback, /httpOnly: true/)
+  assert.match(callback, /sameSite: 'lax'/)
+  assert.match(callback, /safeNextPath/)
+  assert.doesNotMatch(callback, /console\.(log|error|warn)/)
+})
+
+test('redirectTo Supabase tanpa query string agar cocok dengan daftar Redirect URLs', () => {
+  const registration = read('src/lib/api/registration.server-fns.js')
+
+  assert.match(registration, /redirectTo: `\$\{appUrl\}\/auth\/callback`/)
+  assert.match(registration, /emailRedirectTo: `\$\{appUrl\}\/auth\/callback`/)
+  assert.doesNotMatch(registration, /auth\/callback\?next=/)
+})
+
+test('root meneruskan authorization code yang jatuh ke landing page ke callback', () => {
+  const indexRoute = read('src/routes/index.jsx')
+
+  assert.match(indexRoute, /beforeLoad/)
+  assert.match(indexRoute, /params\.get\('code'\)/)
+  assert.match(indexRoute, /to: '\/auth\/callback', search: \{ code \}/)
+  assert.match(indexRoute, /params\.get\('error'\)/)
+})

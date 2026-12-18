@@ -10,7 +10,7 @@ import {
   WashingMachine,
   X,
 } from 'lucide-react'
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router'
 import {
   AnimatePresence,
   motion,
@@ -67,6 +67,21 @@ const PANEL_TONES = {
 }
 
 export const Route = createFileRoute('/')({
+  beforeLoad: ({ location }) => {
+    const params = new URLSearchParams(location.searchStr)
+
+    if (params.get('error')) {
+      throw redirect({ to: '/login', search: { authError: 'callback' } })
+    }
+
+    const code = params.get('code')
+    if (code && code.length <= 1024) {
+      // Sebagian konfigurasi Supabase mengembalikan ?code= ke Site URL (root)
+      // ketika redirectTo tidak cocok. Teruskan ke handler callback agar sesi
+      // tetap dapat ditukar tanpa menampilkan landing page kosong.
+      throw redirect({ to: '/auth/callback', search: { code } })
+    }
+  },
   component: Landing,
 })
 

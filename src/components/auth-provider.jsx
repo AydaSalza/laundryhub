@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { getSession, signIn, signOut } from '@/lib/api'
+import { getSession, signIn, signOut, startGoogleOAuth } from '@/lib/api'
 import { AuthContext } from '@/lib/auth-context'
 
 export function AuthProvider({ children }) {
@@ -22,6 +22,12 @@ export function AuthProvider({ children }) {
     return result
   }
 
+  const loginWithGoogle = async () => {
+    const result = await startGoogleOAuth()
+    if (!result?.url) throw new Error('URL Google tidak tersedia')
+    window.location.assign(result.url)
+  }
+
   const logout = async () => {
     await signOut()
     queryClient.clear()
@@ -34,6 +40,7 @@ export function AuthProvider({ children }) {
     isLoading: sessionQuery.isLoading,
     error: sessionQuery.error,
     login,
+    loginWithGoogle,
     logout,
     refresh,
   }
