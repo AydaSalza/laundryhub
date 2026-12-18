@@ -82,8 +82,18 @@ Isi `.env` di root aplikasi. Jangan menulis nilai rahasia ke variabel yang diawa
 | `AI_SERVICE_URL` | Server saja | URL layanan chatbot. Default lokal `http://127.0.0.1:8001`. |
 | `AI_SERVICE_TOKEN` | Server saja | Token internal yang sama dengan `AI_SERVICE_TOKEN` di `AI-service/.env`. |
 | `LAUNDRYHUB_IMPORT_ENV` | Script import | Hanya untuk `db:import --apply`. Nilainya harus `development` atau `test`. Jangan diisi untuk production. |
+| `APP_URL` | Server saja | URL publik aplikasi tanpa garis miring akhir, misalnya `https://laundryhub.example.com`. Dipakai untuk redirect verifikasi email, reset password, dan OAuth Google. |
+| `OWNER_SETUP_KEY` | Server saja | Kode acak minimal 32 karakter untuk membuka halaman `/register-owner`. Kosongkan setelah owner pertama dibuat. Jangan memakai prefix `VITE_`. |
 
 Konfigurasi layanan chatbot ada di file terpisah, yaitu `AI-service/.env`, dan dijelaskan di [AI-service/README.md](AI-service/README.md).
+
+## Autentikasi dan pendaftaran
+
+- Pelanggan dapat mendaftar sendiri di `/register` dengan email dan kata sandi, atau memakai tombol Google. Role akun baru selalu dibuat `customer` oleh trigger database, bukan dari input klien.
+- Owner pertama didaftarkan sekali di `/register-owner` dengan `OWNER_SETUP_KEY`. Setelah owner ada, halaman ini menolak pendaftaran baru. Satu owner dijaga juga oleh unique partial index pada migration `0020_single_owner_and_oauth_profile.sql`.
+- Karyawan tetap dibuat owner dari menu Karyawan dan login memakai email dan kata sandi.
+- Lupa kata sandi tersedia di `/forgot-password` untuk semua akun email/password. Tautan reset diarahkan ke `/auth/callback` lalu diteruskan ke `/reset-password` berdasarkan cookie penanda recovery.
+- Login Google memerlukan provider Google yang diaktifkan di Supabase Dashboard dan redirect URL `https://<domain>/auth/callback` di Supabase serta Google Cloud Console. Detailnya ada di [docs/panduan-penggunaan.md](docs/panduan-penggunaan.md).
 
 ## Menyiapkan database lokal atau testing
 

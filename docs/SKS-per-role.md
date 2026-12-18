@@ -8,14 +8,17 @@ LaundryHub memiliki tiga peran:
 
 | Peran | Kode | Cara akun dibuat | Ringkasan akses |
 |---|---|---|---|
-| Owner | `owner` | Disiapkan lewat prosedur admin lokal atau data dummy. Tidak ada halaman pendaftaran owner di aplikasi. | Dashboard, melihat semua pesanan secara read-only, mengelola layanan, melihat daftar operasional dan menambah akun karyawan. |
+| Owner | `owner` | Bootstrap sekali di `/register-owner` memakai `OWNER_SETUP_KEY`, atau data dummy. Hanya boleh ada satu owner. | Dashboard, melihat semua pesanan secara read-only, mengelola layanan, melihat daftar operasional dan menambah akun karyawan. |
 | Karyawan | `employee` | Dibuat oleh owner dari menu Karyawan. | Mengelola pelanggan, membuat dan mengubah pesanan, memperbarui status, mencatat pembayaran. |
-| Pelanggan | `customer` | Dibuat oleh karyawan dari menu Pelanggan. | Melihat layanan aktif, pesanan miliknya sendiri, riwayat status, pembayaran, dan profilnya. |
+| Pelanggan | `customer` | Daftar sendiri di `/register` dengan email dan kata sandi atau Google, atau dibuat karyawan dari menu Pelanggan. | Melihat layanan aktif, pesanan miliknya sendiri, riwayat status, pembayaran, dan profilnya. |
 
 Aturan akun:
 
-- Akun baru yang dibuat tanpa penetapan role khusus mendapat role `customer`. Role elevated hanya ditetapkan lewat proses server-side yang berwenang.
-- Aplikasi tidak menyediakan halaman pendaftaran publik. Login dilakukan dengan email dan kata sandi melalui Supabase Auth.
+- Akun baru yang dibuat tanpa penetapan role khusus mendapat role `customer` lewat trigger `handle_new_user()`. Trigger tidak pernah membaca role dari metadata pengguna. Role elevated hanya ditetapkan lewat proses server-side yang berwenang.
+- Satu owner dijaga oleh pengecekan server dan unique partial index `profiles_single_owner_idx` pada `profiles (role) WHERE role = 'owner'`.
+- `/register` terbuka untuk publik tetapi hanya membuat akun `customer`. `/register-owner` hanya aktif jika belum ada owner dan kode setup server cocok. Jika `OWNER_SETUP_KEY` belum diisi minimal 32 karakter, halaman setup owner menolak proses.
+- Google OAuth disediakan untuk customer. Owner dan karyawan tetap login dengan email dan kata sandi.
+- Semua pengguna dapat meminta tautan reset password di `/forgot-password`. Respons permintaan reset selalu generik agar tidak membocorkan apakah email terdaftar. Tautan reset diproses lewat `/auth/callback` lalu `/reset-password`.
 - Saat owner membuat akun karyawan atau karyawan membuat akun pelanggan, server membuat kata sandi sementara acak. Kata sandi sementara ditampilkan satu kali kepada pembuat akun untuk disampaikan kepada pemilik akun.
 - Pengguna tidak dapat mengubah role miliknya sendiri. Role ditetapkan oleh administrator atau proses server yang berwenang.
 - Semua pengguna dapat memperbarui nama lengkap, nomor telepon, dan kata sandinya sendiri dari halaman Profil. Perubahan kata sandi memerlukan kata sandi saat ini, kata sandi baru minimal 8 karakter dan maksimal 72 karakter, serta konfirmasi kata sandi baru.
@@ -27,6 +30,9 @@ Keterangan: Ya berarti tersedia di UI dan server function. Tidak berarti tidak t
 | Kemampuan | Owner | Karyawan | Pelanggan |
 |---|---|---|---|
 | Login dan logout | Ya | Ya | Ya |
+| Login dengan Google | Tidak disarankan, tetap email/password | Tidak disarankan, tetap email/password | Ya |
+| Daftar mandiri di `/register` | Tidak, hanya bootstrap owner sekali di `/register-owner` | Tidak, dibuat owner | Ya |
+| Lupa dan reset kata sandi lewat email | Ya | Ya | Ya |
 | Melihat dan memperbarui profil sendiri | Ya | Ya | Ya |
 | Mengubah kata sandi sendiri | Ya | Ya | Ya |
 | Melihat dashboard operasional | Ya | Tidak | Tidak |
@@ -161,6 +167,8 @@ Pembatasan akses tidak hanya bergantung pada navigasi UI. Server function memeri
 
 4. Profil
    - Pelanggan dapat memperbarui nama lengkap, nomor telepon, dan kata sandi sendiri.
+
+OAuth Google dan pengiriman email reset membutuhkan konfigurasi Supabase Dashboard, Google Cloud Console, dan SMTP. Detailnya ada di [panduan-penggunaan.md](panduan-penggunaan.md).
 
 ## 4. Alur status pesanan
 

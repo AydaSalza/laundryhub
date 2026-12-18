@@ -17,7 +17,7 @@ Catatan: `package.json` mensyaratkan Node.js 22. Pemeriksaan build dan unit test
 
 | Pemeriksaan | Status | Ringkasan |
 |---|---|---|
-| Unit test dan static check JavaScript (`npm test`) | PASS | 57 test lulus, 0 gagal, 0 dibatalkan, 0 dilewati. |
+| Unit test dan static check JavaScript (`npm test`) | PASS | 76 test lulus, 0 gagal, 0 dibatalkan, 0 dilewati. |
 | Lint JavaScript (`npm run lint`) | PASS | ESLint selesai tanpa error. |
 | Build produksi (`npm run build`) | PASS | Generator route dan Vite build selesai tanpa error. |
 | Unit test Python `AI-service` | NOT RUN | `.venv` belum tersedia dan pytest atau FastAPI tidak terpasang di Python global. |
@@ -41,8 +41,8 @@ npm test
 Hasil akhir:
 
 ```text
-tests 57
-pass 57
+tests 76
+pass 76
 fail 0
 cancelled 0
 skipped 0
@@ -54,6 +54,8 @@ File test yang dijalankan:
 - `tests/static/order-price-snapshot.test.js`
 - `tests/static/security-patterns.test.js`
 - `tests/static/testing-migration-config.test.js`
+- `tests/unit/auth-redirect.test.js`
+- `tests/unit/auth-validation.test.js`
 - `tests/unit/authz-policy.test.js`
 - `tests/unit/forecast-chart.test.js`
 - `tests/unit/forecast-sparkline.test.js`
@@ -70,13 +72,16 @@ Cakupan yang diuji secara lokal:
 - Data grafik prediksi dan sparkline.
 - Konfigurasi migration testing.
 - Static check yang membaca file source dan migration untuk memeriksa pola seperti urutan migration, pencabutan hak tulis langsung, batas pagination RPC, dan tidak adanya password bersama di source atau script.
+- Validasi skema registrasi customer, bootstrap owner, reset password, serta pembuangan field `role` yang disisipkan klien.
+- Pembersihan parameter `next` callback auth untuk mencegah open redirect.
+- Static check migration `0020_single_owner_and_oauth_profile.sql`: unique partial index owner, trigger selalu membuat role `customer`, kode setup owner dibandingkan constant-time, dan cookie recovery `httpOnly`.
 - Static check bahwa file migration dan script tidak memuat password bersama yang diketahui.
 
 Batas cakupan:
 
 - Static check hanya membaca teks file dan memeriksa pola. Static check tidak mengeksekusi SQL, tidak menguji policy RLS di PostgreSQL, dan tidak membuktikan perilaku `SECURITY DEFINER` pada database nyata.
 - Test unit uang dan pagination memakai fungsi murni, bukan query database.
-- Test tidak menguji integrasi Supabase Auth, pengiriman cookie, atau pembuatan akun lewat Admin API.
+- Test tidak menguji integrasi Supabase Auth, pengiriman cookie, OAuth Google, pengiriman email reset, atau pembuatan akun lewat Admin API.
 
 ### 3.2 Lint
 
@@ -177,6 +182,14 @@ Semua item berikut berstatus NOT RUN.
 - Pemeriksaan endpoint `/api/forecast` dan `/api/completion-time` terkait belum adanya pemeriksaan sesi atau role.
 - Pengujian browser end-to-end untuk alur owner, karyawan, dan pelanggan.
 - Pemeriksaan performa `npm run perf`; perintah ini membutuhkan aplikasi berjalan dan akun pengujian.
+
+### 4.5 Integrasi layanan
+
+- Registrasi customer email/password dan verifikasi email: NOT RUN. Membutuhkan project Supabase terisolasi, SMTP, dan pengujian browser.
+- Login Google end-to-end dan route `/auth/callback`: NOT RUN. Membutuhkan provider Google aktif, redirect URL terdaftar, dan kredensial OAuth.
+- Reset password lewat email dan cookie recovery: NOT RUN. Membutuhkan SMTP, template email recovery, dan pengujian browser.
+- Bootstrap owner pertama, penolakan owner kedua, dan dua permintaan registrasi owner bersamaan: NOT RUN. Membutuhkan database terisolasi dengan migration `0020_single_owner_and_oauth_profile.sql` diterapkan.
+- Akun lama yang dibuat karyawan lalu mencoba daftar atau login Google dengan email sama: NOT RUN. Membutuhkan perilaku Supabase Auth nyata.
 
 ### 4.6 Demo dan feedback UMKM
 

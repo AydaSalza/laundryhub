@@ -43,6 +43,8 @@ cp .env.example .env
 | `AI_SERVICE_URL` | Chatbot | Default lokal `http://127.0.0.1:8001`. |
 | `AI_SERVICE_TOKEN` | Chatbot | Token internal acak. Harus sama dengan `AI_SERVICE_TOKEN` di `AI-service/.env`. |
 | `LAUNDRYHUB_IMPORT_ENV` | Import `--apply` | Isi hanya dengan `development` atau `test`. Jangan aktifkan untuk production. |
+| `APP_URL` | Redirect auth | URL publik aplikasi tanpa garis miring akhir, misalnya `https://laundryhub.example.com` atau `http://localhost:3000`. Hanya untuk server. |
+| `OWNER_SETUP_KEY` | Bootstrap owner | Kode acak minimal 32 karakter untuk `/register-owner`. Hanya untuk server, jangan memakai prefix `VITE_`. Kosongkan setelah owner pertama dibuat. |
 
 4. Jika ingin memakai chatbot dalam mode Gemini, siapkan juga `AI-service/.env` dari `AI-service/.env.example`. Detail konfigurasi chatbot ada di [AI-service/README.md](../AI-service/README.md). Ringkasnya:
 
@@ -76,13 +78,28 @@ npm run db:migrate:testing
 
 ### Menyiapkan akun owner pertama
 
-Aplikasi tidak menyediakan halaman pendaftaran publik atau pembuatan owner pertama. Pilih salah satu cara di lingkungan development atau testing:
+Owner pertama dapat dibuat lewat halaman `/register-owner` (tautan `Setup owner pertama` muncul di halaman login selama belum ada owner dan `OWNER_SETUP_KEY` sudah diisi):
+
+1. Isi `OWNER_SETUP_KEY` di `.env` dengan string acak minimal 32 karakter, misalnya hasil `openssl rand -hex 32`.
+2. Jalankan aplikasi, buka `/register-owner`, lalu isi data owner dan kode setup.
+3. Setelah berhasil, hapus `OWNER_SETUP_KEY` dari environment dan redeploy. Unique partial index `profiles_single_owner_idx` mencegah owner kedua meskipun ada dua permintaan bersamaan.
+
+Alternatif untuk lingkungan development atau testing:
 
 - Impor data dummy yang memuat akun owner dari dataset tim.
 - Buat pengguna lewat menu Authentication di Supabase Dashboard, lalu atur baris profil pengguna tersebut di tabel `profiles` menjadi role `owner` dengan prosedur admin lokal.
-- Minta administrator database development menyiapkan akun owner.
 
-Setelah owner dapat login, owner dapat membuat akun karyawan dari menu Karyawan. Karyawan kemudian dapat membuat akun pelanggan dari menu Pelanggan.
+Setelah owner dapat login, owner dapat membuat akun karyawan dari menu Karyawan. Karyawan dapat membuat akun pelanggan dari menu Pelanggan, atau pelanggan mendaftar sendiri di `/register`.
+
+### Mengaktifkan login Google dan email reset password
+
+1. Di Supabase Dashboard, buka Authentication > Providers, aktifkan Google, lalu isi Client ID dan Client Secret dari Google Cloud Console.
+2. Di Google Cloud Console, buat OAuth Client ID tipe Web Application dan daftarkan Authorized redirect URI `https://<project-ref>.supabase.co/auth/v1/callback`.
+3. Di Supabase Dashboard, buka Authentication > URL Configuration, isi Site URL dengan domain aplikasi, lalu tambahkan Redirect URL `https://<domain>/auth/callback` (dan `http://localhost:3000/auth/callback` untuk lokal).
+4. Atur SMTP agar email verifikasi dan reset password benar-benar terkirim. Tanpa SMTP, tautan hanya tercatat di log Supabase.
+5. Isi `APP_URL` di environment server. Untuk produksi gunakan URL HTTPS, misalnya `https://laundryhub.example.com`.
+
+Tanpa langkah di atas, tombol Google dan email reset tidak akan berfungsi meskipun kode aplikasi sudah tersedia.
 
 ## 4. Mengimpor data dummy opsional
 
