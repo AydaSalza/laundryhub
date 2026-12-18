@@ -85,8 +85,13 @@ test('journal registers new forward migrations sequentially', () => {
   )
   const entries = journal.entries
 
-  assert.equal(entries.at(-2).idx, 18)
-  assert.equal(entries.at(-2).tag, '0018_grant_scoped_profile_service_writes')
-  assert.equal(entries.at(-1).idx, 19)
-  assert.equal(entries.at(-1).tag, '0019_validate_existing_constraints')
+  entries.forEach((entry, index) => {
+    assert.equal(entry.idx, index)
+  })
+  assert.equal(entries.at(-3).idx, 18)
+  assert.equal(entries.at(-3).tag, '0018_grant_scoped_profile_service_writes')
+  assert.equal(entries.at(-2).idx, 19)
+  assert.equal(entries.at(-2).tag, '0019_validate_existing_constraints')
+  assert.equal(entries.at(-1).idx, 20)
+  assert.equal(entries.at(-1).tag, '0020_single_owner_and_oauth_profile')
 })
