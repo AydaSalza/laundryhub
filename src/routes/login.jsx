@@ -1,17 +1,28 @@
 import { useEffect, useState } from 'react'
 
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowLeft, Eye, EyeOff, LockKeyhole, LogIn, Mail, WashingMachine } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { ChevronDown, LogIn } from 'lucide-react'
 
-import { LoginPreview } from '@/components/login-preview'
+import { AuthDivider } from '@/components/auth-divider'
+import { AuthNotice } from '@/components/auth-notice'
+import { AuthFooter, AuthShell, AuthTextLink } from '@/components/auth-shell'
+import { GoogleButton } from '@/components/google-button'
+import { PasswordField } from '@/components/password-field'
 import { Button, Field, Input } from '@/components/ui'
+import { getOwnerRegistrationStatus } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
 import { errorMessage } from '@/lib/error-message'
-import { easeOutExpo, spring } from '@/lib/motion'
 import { useToast } from '@/lib/toast-context'
 
+const AUTH_ERROR_MESSAGES = {
+  callback: 'Tautan masuk tidak valid atau sudah kedaluwarsa. Silakan coba lagi.',
+}
+
 export const Route = createFileRoute('/login')({
+  validateSearch: (search) => ({
+    authError: typeof search.authError === 'string' ? search.authError : undefined,
+  }),
   component: LoginPage,
 })
 
@@ -22,13 +33,26 @@ const EMPTY = { email: '', password: '' }
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function LoginPage() {
+  const { authError } = Route.useSearch()
   const [values, setValues] = useState(EMPTY)
-  const [errors, setErrors] = useState({})
+  const [errors, setErrors] = useState(() =>
+    authError ? { form: AUTH_ERROR_MESSAGES[authError] ?? AUTH_ERROR_MESSAGES.callback } : {},
+  )
   const [submitting, setSubmitting] = useState(false)
-  const [showPassword, setShowPassword] = useState(false)
-  const { login, profile, isLoading } = useAuth()
+  const [googleLoading, setGoogleLoading] = useState(false)
+  const { login, loginWithGoogle, profile, isLoading } = useAuth()
   const navigate = useNavigate()
   const toast = useToast()
+
+  const ownerStatusQuery = useQuery({
+    queryKey: ['owner-registration-status'],
+    queryFn: () => getOwnerRegistrationStatus(),
+    retry: false,
+    staleTime: 5 * 60_000,
+  })
+  const ownerSetupOpen = Boolean(
+    ownerStatusQuery.data?.canRegister && ownerStatusQuery.data?.setupConfigured,
+  )
 
   useEffect(() => {
     if (!isLoading && profile) navigate({ to: '/app', replace: true })
@@ -65,136 +89,95 @@ function LoginPage() {
     }
   }
 
+  const handleGoogle = async () => {
+    setGoogleLoading(true)
+    try {
+      await loginWithGoogle()
+    } catch (error) {
+      const message = errorMessage(error, 'Gagal membuka login Google.')
+      toast.error(message)
+      setErrors({ form: message })
+      setGoogleLoading(false)
+    }
+  }
+
   return (
-    <main className="min-h-svh bg-canvas lg:grid lg:place-items-center lg:p-8">
-      <div className="mx-auto flex min-h-svh w-full max-w-[1200px] flex-col bg-canvas lg:grid lg:min-h-[700px] lg:grid-cols-[minmax(0,46fr)_minmax(0,54fr)] lg:overflow-hidden lg:rounded-[14px] lg:border lg:border-line lg:bg-surface">
-        <section className="flex flex-1 flex-col px-5 py-8 sm:px-8 sm:py-10 lg:px-10 lg:py-10 xl:px-14">
-          <header>
-            <Link
-              to="/"
-              aria-label="Kembali ke beranda LaundryHub"
-              className="inline-flex items-center gap-3 rounded-lg"
-            >
-              <motion.span
-                whileHover={{ rotate: -6, scale: 1.04 }}
-                transition={spring}
-                className="grid size-10 place-items-center rounded-[10px] bg-brand text-white"
+    <AuthShell
+      title="Masuk ke akun"
+      subtitle="Kelola pesanan, status, dan pembayaran dari satu tempat."
+      footer={
+        <AuthFooter>
+          <p>
+            Belum punya akun?{' '}
+            <AuthTextLink to="/register">Daftar sebagai pelanggan</AuthTextLink>
+          </p>
+          {ownerSetupOpen ? (
+            <p className="mt-2">
+              Belum ada owner?{' '}
+              <AuthTextLink to="/register-owner">Setup owner pertama</AuthTextLink>
+            </p>
+          ) : null}
+
+          <details className="group auth-disclosure mt-4 rounded-[10px] border border-line bg-canvas">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-[10px] px-3.5 text-xs font-semibold text-muted transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
+              Butuh bantuan akses?
+              <ChevronDown
+                aria-hidden="true"
+                className="auth-disclosure-icon size-4 shrink-0 transition-transform"
+              />
+            </summary>
+            <p className="px-3.5 pb-3.5 text-xs leading-5 text-muted">
+              Akun karyawan dibuat oleh owner. Jika Anda staf laundry, minta owner membuatkan akun
+              untuk Anda.
+            </p>
+          </details>
+        </AuthFooter>
+      }
+    >
+      <div className="space-y-5">
+        <GoogleButton loading={googleLoading} onClick={handleGoogle}>
+          Masuk dengan Google
+        </GoogleButton>
+
+        <AuthDivider />
+
+        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          <Field label="Email" htmlFor="email" required error={errors.email}>
+            <Input
+              id="email"
+              type="email"
+              autoComplete="username"
+              value={values.email}
+              onChange={update('email')}
+              placeholder="nama@email.com"
+              error={errors.email}
+            />
+          </Field>
+
+          <PasswordField
+            id="password"
+            label="Kata sandi"
+            value={values.password}
+            onChange={update('password')}
+            error={errors.password}
+            autoComplete="current-password"
+            labelAction={
+              <AuthTextLink
+                to="/forgot-password"
+                className="-my-2 inline-flex min-h-11 items-center px-1 text-xs"
               >
-                <WashingMachine aria-hidden="true" className="size-6" />
-              </motion.span>
-              <span className="text-lg font-bold tracking-[-.02em] text-ink">LaundryHub</span>
-            </Link>
-          </header>
+                Lupa kata sandi?
+              </AuthTextLink>
+            }
+          />
 
-          <div className="flex flex-1 items-center py-10= lg:py-8">
-            <motion.div
-              initial={{ y: 10 }}
-              animate={{ y: 0 }}
-              transition={{ duration: 0.32, ease: easeOutExpo }}
-              className="mx-auto w-full max-w-md rounded-[12px] border border-line bg-surface p-5 sm:p-6 lg:max-w-[380px] lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
-            >
-              <h1 className="text-[28px] font-bold leading-9 tracking-[-.03em] text-ink">
-                Masuk ke akun Anda
-              </h1>
-              <p className="mt-2 text-sm leading-6 text-muted sm:text-base">
-                Kelola pesanan, status, dan pembayaran dari satu tempat.
-              </p>
+          {errors.form ? <AuthNotice variant="danger">{errors.form}</AuthNotice> : null}
 
-              <form onSubmit={handleSubmit} className="mt-7 space-y-4" noValidate>
-                <Field label="Email" htmlFor="email" required error={errors.email}>
-                  <div className="relative">
-                    <Mail
-                      aria-hidden="true"
-                      className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-muted"
-                    />
-                    <Input
-                      id="email"
-                      type="email"
-                      autoComplete="username"
-                      className="pl-11"
-                      value={values.email}
-                      onChange={update('email')}
-                      placeholder="nama@email.com"
-                      error={errors.email}
-                      aria-describedby={errors.email ? 'email-error' : undefined}
-                    />
-                  </div>
-                </Field>
-
-                <Field label="Kata sandi" htmlFor="password" required error={errors.password}>
-                  <div className="relative">
-                    <LockKeyhole
-                      aria-hidden="true"
-                      className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-muted"
-                    />
-                    <Input
-                      id="password"
-                      type={showPassword ? 'text' : 'password'}
-                      autoComplete="current-password"
-                      className="pl-11 pr-12"
-                      value={values.password}
-                      onChange={update('password')}
-                      placeholder="••••••••"
-                      error={errors.password}
-                      aria-describedby={errors.password ? 'password-error' : undefined}
-                    />
-                    <button
-                      type="button"
-                      className="absolute right-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-lg text-muted transition-colors hover:bg-canvas hover:text-ink active:bg-line"
-                      aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-                      aria-pressed={showPassword}
-                      onClick={() => setShowPassword((visible) => !visible)}
-                    >
-                      {showPassword ? (
-                        <EyeOff aria-hidden="true" className="size-5" />
-                      ) : (
-                        <Eye aria-hidden="true" className="size-5" />
-                      )}
-                    </button>
-                  </div>
-                </Field>
-
-                <AnimatePresence initial={false}>
-                  {errors.form ? (
-                    <motion.p
-                      key="form-error"
-                      role="alert"
-                      initial={{ opacity: 0, y: -6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -4 }}
-                      transition={{ duration: 0.2 }}
-                      className="rounded-lg border border-danger/20 bg-danger-container p-3 text-sm font-semibold text-danger-on-container"
-                    >
-                      {errors.form}
-                    </motion.p>
-                  ) : null}
-                </AnimatePresence>
-
-                <motion.div whileTap={{ scale: 0.99 }}>
-                  <Button type="submit" fullWidth loading={submitting} icon={LogIn}>
-                    Masuk
-                  </Button>
-                </motion.div>
-              </form>
-
-              <p className="mt-5 flex items-start gap-2 border-t border-line pt-4 text-sm text-muted"> </p>
-            </motion.div>
-          </div>
-
-          <footer className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-            <Link
-              to="/"
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg font-semibold transition-colors hover:text-ink"
-            >
-              <ArrowLeft aria-hidden="true" className="size-3.5" />
-              Kembali ke beranda
-            </Link>
-            <span>© 2026 LaundryHub</span>
-          </footer>
-        </section>
-
-        <LoginPreview />
+          <Button type="submit" fullWidth loading={submitting} icon={LogIn}>
+            Masuk
+          </Button>
+        </form>
       </div>
-    </main>
+    </AuthShell>
   )
 }
