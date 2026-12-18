@@ -19,6 +19,7 @@ import {
 } from 'framer-motion'
 
 import { useAuth } from '@/lib/auth-context'
+import { providerCallbackError } from '@/lib/auth-flow-errors'
 import {
   easeOutExpo,
   fadeUp,
@@ -71,7 +72,10 @@ export const Route = createFileRoute('/')({
     const params = new URLSearchParams(location.searchStr)
 
     if (params.get('error')) {
-      throw redirect({ to: '/login', search: { authError: 'callback' } })
+      throw redirect({
+        to: '/login',
+        search: { authError: providerCallbackError(params.get('error')) },
+      })
     }
 
     const code = params.get('code')

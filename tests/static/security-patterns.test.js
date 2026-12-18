@@ -231,19 +231,57 @@ test('root meneruskan authorization code yang jatuh ke landing page ke callback'
   assert.match(indexRoute, /params\.get\('code'\)/)
   assert.match(indexRoute, /to: '\/auth\/callback', search: \{ code \}/)
   assert.match(indexRoute, /params\.get\('error'\)/)
+  assert.match(indexRoute, /providerCallbackError/)
 })
 
-test('callback OAuth membatasi Google untuk customer dan membersihkan sesi yang ditolak', () => {
+test('callback OAuth membedakan kegagalan dan membatasi Google hanya untuk customer', () => {
   const callback = read('src/routes/auth.callback.jsx')
   const registration = read('src/lib/api/registration.server-fns.js')
+  const errors = read('src/lib/auth-flow-errors.js')
 
   assert.match(registration, /OAUTH_PENDING_COOKIE = 'lh_oauth_pending'/)
-  assert.match(callback, /OAUTH_PENDING_COOKIE/)
+  assert.match(registration, /OAUTH_FLOW_COOKIE = 'lh_oauth_flow'/)
+  assert.match(registration, /oauth\.flowId/)
+  assert.match(callback, /OAUTH_FLOW_COOKIE/)
+  assert.match(callback, /validPkceFlowId/)
+  assert.match(callback, /exchangeCodeForSession\(\s*code,\s*flowId \? \{ flowId \} : undefined/)
   assert.match(callback, /resolveAppUrl/)
   assert.match(callback, /NO_STORE_HEADERS/)
-  assert.match(callback, /profile\.role !== 'customer'/)
+  assert.match(callback, /providerCallbackError/)
+  assert.match(callback, /exchangeCallbackError/)
+  assert.match(callback, /profileCallbackError/)
+  assert.match(callback, /if \(!recoveryPending\)/)
+  assert.match(callback, /from\('profiles'\)/)
   assert.match(callback, /signOut\(\{ scope: 'local' \}\)/)
+  assert.match(errors, /profile\.role !== 'customer'/)
+  assert.match(errors, /auth_profile_missing/)
+  assert.match(errors, /auth_session/)
   assert.doesNotMatch(callback, /console\.(log|error|warn)/)
+})
+
+test('login menyediakan pesan untuk setiap kode authError callback', () => {
+  const login = read('src/routes/login.jsx')
+  for (const key of [
+    'callback',
+    'google_role',
+    'auth_cancelled',
+    'auth_provider',
+    'auth_session',
+    'auth_exchange',
+    'auth_config',
+    'auth_profile_missing',
+    'auth_profile_error',
+    'auth_role',
+  ]) {
+    assert.ok(login.includes(`${key}:`), `login harus memetakan ${key}`)
+  }
+})
+
+test('signOut server tetap berhasil bila token sesi sudah tidak berlaku', () => {
+  const authFunctions = read('src/lib/api/auth.server-fns.js')
+
+  assert.match(authFunctions, /isRecoverableSignOutError\(error\)/)
+  assert.match(authFunctions, /if \(!isRecoverableSignOutError\(error\)\)/)
 })
 
 test('client Supabase memakai cookie Secure di HTTPS dan header respons no-store', () => {

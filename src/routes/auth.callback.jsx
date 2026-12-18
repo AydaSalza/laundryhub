@@ -3,11 +3,18 @@ import { deleteCookie, getCookie, setCookie } from '@tanstack/react-start/server
 
 import { isSecureAppUrl, resolveAppUrl } from '../lib/app-url.js'
 import { safeNextPath } from '../lib/auth-redirect.js'
+import {
+  exchangeCallbackError,
+  profileCallbackError,
+  providerCallbackError,
+  validPkceFlowId,
+} from '../lib/auth-flow-errors.js'
 import { getSupabaseServerClient } from '../../lib/supabase-server.js'
 
 const RECOVERY_COOKIE = 'lh_recovery'
 const RECOVERY_PENDING_COOKIE = 'lh_recovery_pending'
 const OAUTH_PENDING_COOKIE = 'lh_oauth_pending'
+const OAUTH_FLOW_COOKIE = 'lh_oauth_flow'
 const RECOVERY_COOKIE_MAX_AGE = 15 * 60
 const MAX_CODE_LENGTH = 1024
 const NO_STORE_HEADERS = {
@@ -29,10 +36,17 @@ function clearPendingRecovery() {
 
 function clearPendingOAuth() {
   deleteCookie(OAUTH_PENDING_COOKIE, { path: '/' })
+  deleteCookie(OAUTH_FLOW_COOKIE, { path: '/' })
 }
 
 function redirectToLogin(baseUrl, authError) {
   return redirectResponse(`${baseUrl}/login?authError=${authError}`)
+}
+
+function failCallback(baseUrl, authError) {
+  clearPendingRecovery()
+  clearPendingOAuth()
+  return redirectToLogin(baseUrl, authError)
 }
 
 function redirectBase() {
@@ -65,57 +79,55 @@ export const Route = createFileRoute('/auth/callback')({
           })
         }
 
-        const code = url.searchParams.get('code')
+        const providerError = url.searchParams.get('error')
         const oauthPending = getCookie(OAUTH_PENDING_COOKIE) === '1'
         const recoveryPending = getCookie(RECOVERY_PENDING_COOKIE) === '1'
 
+        if (providerError) {
+          return failCallback(baseUrl, providerCallbackError(providerError))
+        }
+
+        const code = url.searchParams.get('code')
+
         if (!code || code.length > MAX_CODE_LENGTH) {
-          clearPendingRecovery()
-          clearPendingOAuth()
-          return redirectToLogin(baseUrl, 'callback')
+          return failCallback(baseUrl, 'callback')
         }
 
         let supabase
         try {
           supabase = getSupabaseServerClient()
         } catch {
-          clearPendingRecovery()
-          clearPendingOAuth()
-          return redirectToLogin(baseUrl, 'callback')
+          return failCallback(baseUrl, 'auth_config')
         }
 
+        const flowId = validPkceFlowId(getCookie(OAUTH_FLOW_COOKIE))
         let authData
         try {
-          const { data, error } = await supabase.auth.exchangeCodeForSession(code)
+          const { data, error } = await supabase.auth.exchangeCodeForSession(
+            code,
+            flowId ? { flowId } : undefined,
+          )
           if (error || !data?.user) {
-            clearPendingRecovery()
-            clearPendingOAuth()
-            return redirectToLogin(baseUrl, 'callback')
+            return failCallback(baseUrl, exchangeCallbackError(error))
           }
           authData = data
-        } catch {
-          clearPendingRecovery()
-          clearPendingOAuth()
-          return redirectToLogin(baseUrl, 'callback')
+        } catch (error) {
+          return failCallback(baseUrl, exchangeCallbackError(error))
         }
 
         clearPendingOAuth()
 
-        if (oauthPending && !recoveryPending) {
-          const { data: profile, error: profileError } = await supabase
+        if (!recoveryPending) {
+          const profileResult = await supabase
             .from('profiles')
             .select('role')
             .eq('id', authData.user.id)
             .maybeSingle()
 
-          if (profileError || !profile) {
+          const profileErrorCode = profileCallbackError(profileResult, { oauthPending })
+          if (profileErrorCode) {
             await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
-            return redirectToLogin(baseUrl, 'callback')
-          }
-
-          if (profile.role !== 'customer') {
-            await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
-            return redirectToLogin(baseUrl, 'google_role')
+            return failCallback(baseUrl, profileErrorCode)
           }
         }
 

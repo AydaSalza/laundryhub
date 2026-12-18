@@ -14,6 +14,7 @@ const RECOVERY_COOKIE = 'lh_recovery'
 const RECOVERY_PENDING_COOKIE = 'lh_recovery_pending'
 const RECOVERY_COOKIE_MAX_AGE = 60 * 60
 const OAUTH_PENDING_COOKIE = 'lh_oauth_pending'
+const OAUTH_FLOW_COOKIE = 'lh_oauth_flow'
 const OAUTH_PENDING_COOKIE_MAX_AGE = 10 * 60
 
 function getAppUrl() {
@@ -234,6 +235,18 @@ export const startGoogleOAuth = createServerFn({ method: 'POST' }).handler(async
     path: '/',
     maxAge: OAUTH_PENDING_COOKIE_MAX_AGE,
   })
+
+  // Simpan flow id PKCE agar callback memakai slot verifier milik flow ini
+  // dan tidak bergantung pada cookie verifier legacy yang bisa tertimpa flow lain.
+  if (typeof oauth.flowId === 'string' && oauth.flowId.length > 0) {
+    setCookie(OAUTH_FLOW_COOKIE, oauth.flowId, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: isSecureAppUrl(appUrl),
+      path: '/',
+      maxAge: OAUTH_PENDING_COOKIE_MAX_AGE,
+    })
+  }
 
   return { url: oauth.url }
 })

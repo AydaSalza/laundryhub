@@ -19,6 +19,20 @@ const AUTH_ERROR_MESSAGES = {
   callback: 'Tautan masuk tidak valid atau sudah kedaluwarsa. Silakan coba lagi.',
   google_role:
     'Login Google hanya untuk akun pelanggan. Owner dan karyawan silakan masuk dengan email dan kata sandi.',
+  auth_cancelled: 'Login Google dibatalkan atau izin akun tidak diberikan. Silakan coba lagi.',
+  auth_provider:
+    'Google atau Supabase menolak permintaan login. Periksa konfigurasi provider Google lalu coba lagi.',
+  auth_session:
+    'Sesi login Google sudah kedaluwarsa atau cookie browser tidak terbaca. Buka ulang halaman login, izinkan cookie situs ini, lalu coba lagi.',
+  auth_exchange:
+    'Kode login Google gagal ditukar menjadi sesi. Coba ulangi dari halaman login; jika masih gagal, periksa konfigurasi Supabase Auth.',
+  auth_config:
+    'Layanan autentikasi di server belum dikonfigurasi dengan benar. Hubungi administrator.',
+  auth_profile_missing:
+    'Akun Google berhasil masuk tetapi profil pelanggan belum tersedia. Hubungi admin laundry agar profil dibuat.',
+  auth_profile_error:
+    'Profil pelanggan gagal dimuat. Coba lagi beberapa saat lagi atau hubungi admin laundry.',
+  auth_role: 'Akun ini tidak diizinkan masuk melalui tautan tersebut.',
 }
 
 export const Route = createFileRoute('/login')({

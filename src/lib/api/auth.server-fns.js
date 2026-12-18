@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 
+import { isRecoverableSignOutError } from '@/lib/auth-flow-errors'
 import {
   ApiError,
   getCurrentSession,
@@ -277,7 +278,9 @@ export const signOut = createServerFn({ method: 'POST' }).handler(async () => {
   const supabase = getSupabaseServerClient()
 
   const { error } = await supabase.auth.signOut()
-  throwIfError(error, 'Gagal keluar')
+  if (!isRecoverableSignOutError(error)) {
+    throwIfError(error, 'Gagal keluar')
+  }
 
   return { ok: true }
 })
