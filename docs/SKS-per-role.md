@@ -17,7 +17,7 @@ Aturan akun:
 - Akun baru yang dibuat tanpa penetapan role khusus mendapat role `customer` lewat trigger `handle_new_user()`. Trigger tidak pernah membaca role dari metadata pengguna. Role elevated hanya ditetapkan lewat proses server-side yang berwenang.
 - Satu owner dijaga oleh pengecekan server dan unique partial index `profiles_single_owner_idx` pada `profiles (role) WHERE role = 'owner'`.
 - `/register` terbuka untuk publik tetapi hanya membuat akun `customer`. `/register-owner` hanya aktif jika belum ada owner dan kode setup server cocok. Jika `OWNER_SETUP_KEY` belum diisi minimal 32 karakter, halaman setup owner menolak proses.
-- Google OAuth disediakan untuk customer. Owner dan karyawan tetap login dengan email dan kata sandi.
+- Google OAuth disediakan untuk customer. Owner dan karyawan tetap login dengan email dan kata sandi. Route callback menolak sesi Google untuk role selain `customer` lalu membersihkan sesinya.
 - Semua pengguna dapat meminta tautan reset password di `/forgot-password`. Respons permintaan reset selalu generik agar tidak membocorkan apakah email terdaftar. Tautan reset diproses lewat `/auth/callback` lalu `/reset-password`.
 - Saat owner membuat akun karyawan atau karyawan membuat akun pelanggan, server membuat kata sandi sementara acak. Kata sandi sementara ditampilkan satu kali kepada pembuat akun untuk disampaikan kepada pemilik akun.
 - Pengguna tidak dapat mengubah role miliknya sendiri. Role ditetapkan oleh administrator atau proses server yang berwenang.

@@ -1,6 +1,6 @@
 # Catatan Hasil Uji
 
-Dokumen ini mencatat hasil pemeriksaan yang benar-benar dijalankan pada lingkungan lokal tanpa koneksi ke database production. Tanggal pemeriksaan: 18 Desember 2026. Basis source: commit `1949b4d6` dengan perubahan dokumentasi yang belum di-commit.
+Dokumen ini mencatat hasil pemeriksaan yang benar-benar dijalankan pada lingkungan lokal tanpa koneksi ke database production. Tanggal pemeriksaan: 19 Desember 2026. Basis source: branch `main` setelah commit `4ec9b451` beserta hardening OAuth production.
 
 ## 1. Lingkungan pemeriksaan
 
@@ -17,7 +17,7 @@ Catatan: `package.json` mensyaratkan Node.js 22. Pemeriksaan build dan unit test
 
 | Pemeriksaan | Status | Ringkasan |
 |---|---|---|
-| Unit test dan static check JavaScript (`npm test`) | PASS | 76 test lulus, 0 gagal, 0 dibatalkan, 0 dilewati. |
+| Unit test dan static check JavaScript (`npm test`) | PASS | 87 test lulus, 0 gagal, 0 dibatalkan, 0 dilewati. |
 | Lint JavaScript (`npm run lint`) | PASS | ESLint selesai tanpa error. |
 | Build produksi (`npm run build`) | PASS | Generator route dan Vite build selesai tanpa error. |
 | Unit test Python `AI-service` | NOT RUN | `.venv` belum tersedia dan pytest atau FastAPI tidak terpasang di Python global. |
@@ -41,8 +41,8 @@ npm test
 Hasil akhir:
 
 ```text
-tests 76
-pass 76
+tests 87
+pass 87
 fail 0
 cancelled 0
 skipped 0
@@ -54,6 +54,7 @@ File test yang dijalankan:
 - `tests/static/order-price-snapshot.test.js`
 - `tests/static/security-patterns.test.js`
 - `tests/static/testing-migration-config.test.js`
+- `tests/unit/app-url.test.js`
 - `tests/unit/auth-redirect.test.js`
 - `tests/unit/auth-validation.test.js`
 - `tests/unit/authz-policy.test.js`
@@ -74,7 +75,9 @@ Cakupan yang diuji secara lokal:
 - Static check yang membaca file source dan migration untuk memeriksa pola seperti urutan migration, pencabutan hak tulis langsung, batas pagination RPC, dan tidak adanya password bersama di source atau script.
 - Validasi skema registrasi customer, bootstrap owner, reset password, serta pembuangan field `role` yang disisipkan klien.
 - Pembersihan parameter `next` callback auth untuk mencegah open redirect.
+- Validasi `APP_URL`: HTTPS untuk host non-loopback, tanpa path/query/hash/kredensial, dan fallback localhost hanya untuk development/testing.
 - Static check migration `0020_single_owner_and_oauth_profile.sql`: unique partial index owner, trigger selalu membuat role `customer`, kode setup owner dibandingkan constant-time, dan cookie recovery `httpOnly`.
+- Static check hardening OAuth: cookie `Secure` mengikuti HTTPS, header respons `no-store`, penanda OAuth httpOnly, pembatasan callback hanya untuk role `customer`, dan pembersihan sesi yang ditolak.
 - Static check bahwa file migration dan script tidak memuat password bersama yang diketahui.
 
 Batas cakupan:
@@ -101,7 +104,7 @@ Perintah:
 npm run build
 ```
 
-Hasil: PASS. `scripts/generate-routes.mjs` dan `vite build` selesai dengan exit code 0. Build memproses 3519 modul dan menghasilkan output di `.output/`.
+Hasil: PASS. `scripts/generate-routes.mjs` dan `vite build` selesai dengan exit code 0. Build memproses 3537 modul dan menghasilkan output di `.output/`.
 
 Build yang berhasil hanya menunjukkan source dapat dikompilasi. Build tidak menguji koneksi Supabase, migrasi database, RLS, atau transaksi.
 

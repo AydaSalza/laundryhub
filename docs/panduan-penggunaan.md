@@ -43,7 +43,7 @@ cp .env.example .env
 | `AI_SERVICE_URL` | Chatbot | Default lokal `http://127.0.0.1:8001`. |
 | `AI_SERVICE_TOKEN` | Chatbot | Token internal acak. Harus sama dengan `AI_SERVICE_TOKEN` di `AI-service/.env`. |
 | `LAUNDRYHUB_IMPORT_ENV` | Import `--apply` | Isi hanya dengan `development` atau `test`. Jangan aktifkan untuk production. |
-| `APP_URL` | Redirect auth | URL publik aplikasi tanpa garis miring akhir, misalnya `https://laundryhub.example.com` atau `http://localhost:3000`. Hanya untuk server. |
+| `APP_URL` | Redirect auth | Origin publik aplikasi tanpa garis miring akhir, misalnya `https://laundryhub.example.com` atau `http://localhost:3000`. Wajib HTTPS untuk host non-localhost dan harus sama dengan domain kanonis. Hanya untuk server. |
 | `OWNER_SETUP_KEY` | Bootstrap owner | Kode acak minimal 32 karakter untuk `/register-owner`. Hanya untuk server, jangan memakai prefix `VITE_`. Kosongkan setelah owner pertama dibuat. |
 
 4. Jika ingin memakai chatbot dalam mode Gemini, siapkan juga `AI-service/.env` dari `AI-service/.env.example`. Detail konfigurasi chatbot ada di [AI-service/README.md](../AI-service/README.md). Ringkasnya:
@@ -93,13 +93,57 @@ Setelah owner dapat login, owner dapat membuat akun karyawan dari menu Karyawan.
 
 ### Mengaktifkan login Google dan email reset password
 
-1. Di Supabase Dashboard, buka Authentication > Providers, aktifkan Google, lalu isi Client ID dan Client Secret dari Google Cloud Console.
-2. Di Google Cloud Console, buat OAuth Client ID tipe Web Application dan daftarkan Authorized redirect URI `https://<project-ref>.supabase.co/auth/v1/callback`.
-3. Di Supabase Dashboard, buka Authentication > URL Configuration, isi Site URL dengan domain aplikasi, lalu tambahkan Redirect URL `https://<domain>/auth/callback` (dan `http://localhost:3000/auth/callback` untuk lokal).
-4. Atur SMTP agar email verifikasi dan reset password benar-benar terkirim. Tanpa SMTP, tautan hanya tercatat di log Supabase.
-5. Isi `APP_URL` di environment server. Untuk produksi gunakan URL HTTPS, misalnya `https://laundryhub.example.com`.
+Alur OAuth di aplikasi:
 
-Tanpa langkah di atas, tombol Google dan email reset tidak akan berfungsi meskipun kode aplikasi sudah tersedia.
+1. Tombol Google di `/login` atau `/register` memanggil server function `startGoogleOAuth`.
+2. Server membuat URL otorisasi Google dengan PKCE dan cookie httpOnly `lh_oauth_pending`, lalu browser diarahkan ke Google.
+3. Google mengembalikan pengguna ke `https://<project-ref>.supabase.co/auth/v1/callback`, lalu Supabase meneruskan ke `https://<domain>/auth/callback`.
+4. Route callback menukar authorization code menjadi sesi, memastikan akun Google adalah pelanggan (`customer`), lalu mengarahkan ke `/app`. Akun owner atau karyawan ditolak dan sesinya dibersihkan.
+
+#### Prasyarat production
+
+- Gunakan satu domain kanonis HTTPS, misalnya `https://laundryhub.example.com`. Arahkan HTTP ke HTTPS dan pilih salah satu (`www` atau apex) agar cookie PKCE dan redirect selalu berada di host yang sama.
+- `APP_URL` wajib diisi origin HTTPS yang sama persis, tanpa garis miring akhir, path, query, atau hash. Di production nilai seperti `http://...` untuk host selain localhost akan ditolak.
+- Variabel Vercel production:
+  - `VITE_SUPABASE_URL` dan `VITE_SUPABASE_PUBLISHABLE_KEY` dari project Supabase production yang sama.
+  - `SUPABASE_SECRET_KEY` hanya di environment server, bukan `VITE_`.
+  - `APP_URL=https://<domain>` hanya di environment server, bukan `VITE_`.
+  - `OWNER_SETUP_KEY` hanya diisi sementara jika owner pertama belum ada, lalu dihapus setelah owner dibuat.
+- Variabel `VITE_*` dibaca saat build. Setelah mengubahnya di Vercel, lakukan build dan deploy ulang.
+- Terapkan migration `0020_single_owner_and_oauth_profile.sql` lewat prosedur rilis database yang disetujui sebelum mengandalkan trigger profil OAuth. Jangan menjalankan migration dari mesin lokal ke database production.
+
+#### Google Cloud Console
+
+1. Buka Google Cloud Console, pilih atau buat project, lalu atur **OAuth consent screen**.
+2. Isi nama aplikasi, email dukungan, dan email developer. Tambahkan domain aplikasi sebagai authorized domain.
+3. Untuk aplikasi eksternal, ubah publishing status menjadi **In production**. Status Testing hanya mengizinkan akun uji yang didaftarkan manual dan bukan untuk pengguna production.
+4. Buka **Credentials > Create credentials > OAuth client ID**, pilih tipe **Web application**.
+5. Tambahkan **Authorized redirect URI** persis:
+   `https://<project-ref>.supabase.co/auth/v1/callback`
+6. Salin Client ID dan Client Secret ke Supabase. Jangan menaruh Client Secret Google di repository, Vercel, atau variabel `VITE_`.
+
+#### Supabase Dashboard
+
+1. Buka **Authentication > Providers > Google**, aktifkan provider, lalu tempel Client ID dan Client Secret dari Google Cloud Console.
+2. Buka **Authentication > URL Configuration**:
+   - **Site URL**: `https://<domain>`
+   - **Redirect URLs**: `https://<domain>/auth/callback`
+   - Untuk development lokal boleh ditambahkan `http://localhost:3000/auth/callback`. Hindari wildcard di production.
+3. Pastikan provider Email aktif, konfirmasi email diatur sesuai kebutuhan, dan SMTP sudah dikonfigurasi agar email verifikasi serta reset password benar-benar terkirim. Tanpa SMTP, tautan hanya tercatat di log Supabase.
+4. Periksa rate limit autentikasi dan pertimbangkan CAPTCHA Supabase jika pendaftaran publik ramai.
+5. Pastikan site URL dan redirect URL memakai host serta skema yang sama dengan `APP_URL`.
+
+#### Pemeriksaan setelah deploy
+
+- Daftar/masuk dengan akun Google baru: harus masuk ke `/app` dan profilnya ber-role `customer`.
+- Masuk dengan akun Google pelanggan yang sudah ada: harus berhasil.
+- Coba tombol Google dengan akun owner atau karyawan: harus ditolak dengan pesan bahwa Google hanya untuk pelanggan, dan tidak ada sesi yang tersisa.
+- Batalkan consent screen Google: harus kembali ke `/login` dengan notice error.
+- Buka `/auth/callback` tanpa code atau dengan code kedaluwarsa: harus diarahkan ke `/login` dengan notice error.
+- Verifikasi email pendaftaran biasa dan tautan reset password harus melewati `/auth/callback` lalu menuju tujuan yang benar.
+- Setelah logout, akses `/app` harus diarahkan kembali ke `/login`.
+
+Jika muncul `redirect_uri_mismatch`, periksa kembali Authorized redirect URI Google dan Redirect URLs Supabase. Jika callback gagal menukar code, periksa apakah domain yang dibuka pengguna sama persis dengan `APP_URL` dan apakah cookie browser tidak diblokir.
 
 ## 4. Mengimpor data dummy opsional
 

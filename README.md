@@ -82,7 +82,7 @@ Isi `.env` di root aplikasi. Jangan menulis nilai rahasia ke variabel yang diawa
 | `AI_SERVICE_URL` | Server saja | URL layanan chatbot. Default lokal `http://127.0.0.1:8001`. |
 | `AI_SERVICE_TOKEN` | Server saja | Token internal yang sama dengan `AI_SERVICE_TOKEN` di `AI-service/.env`. |
 | `LAUNDRYHUB_IMPORT_ENV` | Script import | Hanya untuk `db:import --apply`. Nilainya harus `development` atau `test`. Jangan diisi untuk production. |
-| `APP_URL` | Server saja | URL publik aplikasi tanpa garis miring akhir, misalnya `https://laundryhub.example.com`. Dipakai untuk redirect verifikasi email, reset password, dan OAuth Google. |
+| `APP_URL` | Server saja | Origin publik aplikasi tanpa garis miring akhir, misalnya `https://laundryhub.example.com`. Wajib HTTPS untuk host non-localhost, harus sama dengan domain kanonis, dan dipakai untuk redirect verifikasi email, reset password, serta OAuth Google. |
 | `OWNER_SETUP_KEY` | Server saja | Kode acak minimal 32 karakter untuk membuka halaman `/register-owner`. Kosongkan setelah owner pertama dibuat. Jangan memakai prefix `VITE_`. |
 
 Konfigurasi layanan chatbot ada di file terpisah, yaitu `AI-service/.env`, dan dijelaskan di [AI-service/README.md](AI-service/README.md).
@@ -109,7 +109,7 @@ npm run db:seed
 - Untuk membuat migrasi baru, gunakan `npm run db:generate` setelah mengubah skema di `db/schema/`.
 - Untuk database testing terisolasi, siapkan `.env.testing` dengan `MIGRATION_DATABASE_URL` lalu jalankan `npm run db:migrate:testing`. Konfigurasi testing tidak membaca `DATABASE_URL` dari `.env` utama.
 
-Aplikasi tidak menyediakan halaman pendaftaran publik atau pembuatan owner pertama. Akun owner pertama perlu disiapkan lewat Supabase Dashboard atau prosedur admin database lokal. Setelah owner bisa masuk, owner dapat membuat akun karyawan dari menu Karyawan. Karyawan kemudian dapat membuat akun pelanggan dari menu Pelanggan.
+Pelanggan mendaftar sendiri di `/register` atau masuk dengan Google. Owner pertama dibuat sekali di `/register-owner` memakai `OWNER_SETUP_KEY`, lalu owner membuat akun karyawan dari menu Karyawan. Owner dan karyawan tetap login memakai email dan kata sandi. Langkah konfigurasi OAuth production ada di [docs/panduan-penggunaan.md](docs/panduan-penggunaan.md#mengaktifkan-login-google-dan-email-reset-password).
 
 ## Mengimpor data dummy
 
