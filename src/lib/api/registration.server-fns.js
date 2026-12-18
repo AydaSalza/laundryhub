@@ -7,17 +7,21 @@ import {
   passwordResetRequestSchema,
   passwordResetSchema,
 } from '@/lib/auth-validation'
+import { isSecureAppUrl, resolveAppUrl } from '@/lib/app-url'
 import { ApiError, requireUser } from '@/lib/server/authz.server'
 
 const RECOVERY_COOKIE = 'lh_recovery'
 const RECOVERY_PENDING_COOKIE = 'lh_recovery_pending'
 const RECOVERY_COOKIE_MAX_AGE = 60 * 60
+const OAUTH_PENDING_COOKIE = 'lh_oauth_pending'
+const OAUTH_PENDING_COOKIE_MAX_AGE = 10 * 60
 
 function getAppUrl() {
-  const configured = (process.env.APP_URL || '').trim().replace(/\/+$/, '')
-  if (configured) return configured
-  if (process.env.NODE_ENV === 'development') return 'http://localhost:3000'
-  throw new ApiError('Konfigurasi alamat aplikasi belum lengkap.', 503)
+  try {
+    return resolveAppUrl()
+  } catch {
+    throw new ApiError('Konfigurasi alamat aplikasi belum lengkap.', 503)
+  }
 }
 
 function safeAuthError(error, fallback) {
@@ -204,6 +208,7 @@ export const registerFirstOwner = createServerFn({ method: 'POST' })
  */
 export const startGoogleOAuth = createServerFn({ method: 'POST' }).handler(async () => {
   const { getSupabaseServerClient } = await import('../../../lib/supabase-server.js')
+  const { setCookie } = await import('@tanstack/react-start/server')
   const supabase = getSupabaseServerClient()
   const appUrl = getAppUrl()
 
@@ -219,6 +224,16 @@ export const startGoogleOAuth = createServerFn({ method: 'POST' }).handler(async
   if (error || !oauth?.url) {
     throw new ApiError('Login dengan Google belum dapat diproses. Coba lagi.', 400)
   }
+
+  // Callback memakai penanda ini untuk memastikan akun Google hanya untuk
+  // pelanggan, bukan owner atau karyawan.
+  setCookie(OAUTH_PENDING_COOKIE, '1', {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: isSecureAppUrl(appUrl),
+    path: '/',
+    maxAge: OAUTH_PENDING_COOKIE_MAX_AGE,
+  })
 
   return { url: oauth.url }
 })
@@ -251,7 +266,7 @@ export const requestPasswordReset = createServerFn({ method: 'POST' })
     setCookie(RECOVERY_PENDING_COOKIE, '1', {
       httpOnly: true,
       sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
+      secure: isSecureAppUrl(appUrl),
       path: '/',
       maxAge: RECOVERY_COOKIE_MAX_AGE,
     })

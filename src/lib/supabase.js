@@ -13,4 +13,14 @@ if (!supabaseUrl || !supabasePublishableKey) {
  * bisa dibaca ulang oleh server function lewat lib/supabase-server.js.
  * Jangan memakai service_role key di sini — RLS harus tetap berlaku.
  */
-export const supabase = createBrowserClient(supabaseUrl, supabasePublishableKey)
+const secureCookies =
+  typeof window !== 'undefined' && window.location.protocol === 'https:'
+
+export const supabase = createBrowserClient(supabaseUrl, supabasePublishableKey, {
+  cookieOptions: {
+    path: '/',
+    sameSite: 'lax',
+    secure: secureCookies,
+    httpOnly: false,
+  },
+})

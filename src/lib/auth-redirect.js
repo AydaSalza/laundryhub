@@ -1,6 +1,7 @@
 const DEFAULT_NEXT = '/app'
 const RESET_PASSWORD = '/reset-password'
 const INTERNAL_BASE = 'http://internal.invalid'
+const MAX_NEXT_LENGTH = 2048
 
 /**
  * Membersihkan parameter `next` pada callback auth agar tidak menjadi open
@@ -12,6 +13,7 @@ export function safeNextPath(value, fallback = DEFAULT_NEXT) {
   if (typeof value !== 'string') return fallback
 
   const candidate = value.trim()
+  if (candidate.length > MAX_NEXT_LENGTH) return fallback
   if (!candidate.startsWith('/') || candidate.startsWith('//')) return fallback
   if (candidate.includes('\\')) return fallback
 

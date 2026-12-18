@@ -232,3 +232,27 @@ test('root meneruskan authorization code yang jatuh ke landing page ke callback'
   assert.match(indexRoute, /to: '\/auth\/callback', search: \{ code \}/)
   assert.match(indexRoute, /params\.get\('error'\)/)
 })
+
+test('callback OAuth membatasi Google untuk customer dan membersihkan sesi yang ditolak', () => {
+  const callback = read('src/routes/auth.callback.jsx')
+  const registration = read('src/lib/api/registration.server-fns.js')
+
+  assert.match(registration, /OAUTH_PENDING_COOKIE = 'lh_oauth_pending'/)
+  assert.match(callback, /OAUTH_PENDING_COOKIE/)
+  assert.match(callback, /resolveAppUrl/)
+  assert.match(callback, /NO_STORE_HEADERS/)
+  assert.match(callback, /profile\.role !== 'customer'/)
+  assert.match(callback, /signOut\(\{ scope: 'local' \}\)/)
+  assert.doesNotMatch(callback, /console\.(log|error|warn)/)
+})
+
+test('client Supabase memakai cookie Secure di HTTPS dan header respons no-store', () => {
+  const serverClient = read('lib/supabase-server.js')
+  const browserClient = read('src/lib/supabase.js')
+
+  assert.match(serverClient, /secure: secureCookies/)
+  assert.match(serverClient, /sameSite: 'lax'/)
+  assert.match(serverClient, /setResponseHeader\(name, value\)/)
+  assert.match(browserClient, /window\.location\.protocol === 'https:'/)
+  assert.match(browserClient, /secure: secureCookies/)
+})

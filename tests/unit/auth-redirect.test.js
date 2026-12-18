@@ -26,3 +26,8 @@ test('safeNextPath menolak nilai kosong dan halaman di luar daftar', () => {
   assert.equal(safeNextPath('/login'), '/app')
   assert.equal(safeNextPath('/register'), '/app')
 })
+
+test('safeNextPath menolak nilai yang terlalu panjang', () => {
+  assert.equal(safeNextPath(`/app?q=${'a'.repeat(2048)}`), '/app')
+  assert.equal(safeNextPath('/app?q=pendek', '/login'), '/app?q=pendek')
+})

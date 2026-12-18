@@ -17,6 +17,8 @@ import { useToast } from '@/lib/toast-context'
 
 const AUTH_ERROR_MESSAGES = {
   callback: 'Tautan masuk tidak valid atau sudah kedaluwarsa. Silakan coba lagi.',
+  google_role:
+    'Login Google hanya untuk akun pelanggan. Owner dan karyawan silakan masuk dengan email dan kata sandi.',
 }
 
 export const Route = createFileRoute('/login')({
