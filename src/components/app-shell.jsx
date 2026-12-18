@@ -27,6 +27,7 @@ import {
 } from '@/lib/motion'
 import { setSidebarCollapsed, useSidebarCollapsed } from '@/lib/sidebar-preference'
 import { pauseSmoothScroll, resumeSmoothScroll } from '@/lib/smooth-scroll'
+import { ChatbotWidget } from '@/components/chatbot-widget'
 import { Button, IconButton } from '@/components/ui'
 
 const ROLE_LABELS = { owner: 'Owner', employee: 'Karyawan', customer: 'Pelanggan' }
@@ -364,6 +365,10 @@ export function AppShell({ children }) {
           </>
         ) : null}
       </AnimatePresence>
+
+      {role === 'customer' || role === 'employee' ? (
+        <ChatbotWidget role={role} />
+      ) : null}
     </div>
   )
 }

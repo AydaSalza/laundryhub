@@ -1,0 +1,37 @@
+{
+  "source_note": "Daftar layanan utama diambil dari scripts/seed.mjs pada repositori LaundryHub. Estimasi waktu pengerjaan diberi label data_contoh (dummy) karena durasi pasti bergantung pada antrean dan jenis cucian di outlet.",
+  "services": [
+    {
+      "name": "Laundry Reguler",
+      "description": "Cuci dan keringkan standar untuk pakaian harian.",
+      "unit": "kg",
+      "price_idr": 7000,
+      "price_display": "Rp7.000/kg",
+      "estimated_completion": "Sekitar 2 hari kerja [DATA CONTOH / DUMMY]",
+      "is_dummy_estimate": true,
+      "source": "scripts/seed.mjs"
+    },
+    {
+      "name": "Laundry Express",
+      "description": "Layanan pencucian dengan proses lebih cepat untuk kebutuhan mendesak.",
+      "unit": "kg",
+      "price_idr": 12000,
+      "price_display": "Rp12.000/kg",
+      "estimated_completion": "Sekitar 6–24 jam tergantung antrean [DATA CONTOH / DUMMY]",
+      "is_dummy_estimate": true,
+      "source": "scripts/seed.mjs"
+    },
+    {
+      "name": "Cuci Sepatu",
+      "description": "Pembersihan sepasang sepatu secara khusus.",
+      "unit": "pcs",
+      "price_idr": 25000,
+      "price_display": "Rp25.000/pcs",
+      "estimated_completion": "Sekitar 2–3 hari kerja [DATA CONTOH / DUMMY]",
+      "is_dummy_estimate": true,
+      "source": "scripts/seed.mjs"
+    }
+  ],
+  "units_supported": ["kg", "pcs", "pasang"],
+  "disclaimer": "Harga aktual di outlet dapat mengikuti pembaruan layanan oleh Owner di menu Layanan LaundryHub."
+}

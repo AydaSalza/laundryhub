@@ -1,0 +1,79 @@
+[
+  {
+    "id": "faq-services-list",
+    "roles": ["customer", "employee"],
+    "keywords": ["layanan", "jasa", "servis", "daftar", "tersedia", "reguler", "express", "sepatu"],
+    "question": "Layanan laundry apa saja yang tersedia di Klinik Laundry?",
+    "answer": "Berdasarkan katalog awal LaundryHub, layanan yang tersedia meliputi:\n1. Laundry Reguler — Rp7.000/kg (cuci dan keringkan standar).\n2. Laundry Express — Rp12.000/kg (proses lebih cepat).\n3. Cuci Sepatu — Rp25.000/pcs (pembersihan sepasang sepatu).\nKetersediaan layanan terbaru mengikuti daftar layanan aktif yang dikelola oleh Owner di Klinik Laundry."
+  },
+  {
+    "id": "faq-prices",
+    "roles": ["customer", "employee"],
+    "keywords": ["harga", "biaya", "tarif", "ongkos", "rp", "berapa", "bayar"],
+    "question": "Berapa harga layanan laundry?",
+    "answer": "Daftar harga dasar pada katalog LaundryHub:\n- Laundry Reguler: Rp7.000/kg\n- Laundry Express: Rp12.000/kg\n- Cuci Sepatu: Rp25.000/pcs\nHarga akhir di outlet mengikuti daftar layanan aktif yang ditetapkan Owner."
+  },
+  {
+    "id": "faq-estimation",
+    "roles": ["customer", "employee"],
+    "keywords": ["estimasi", "lama", "selesai", "berapa hari", "berapa jam", "waktu", "durasi", "kapan"],
+    "question": "Berapa lama estimasi waktu penyelesaian laundry?",
+    "answer": "Sebagai gambaran (data contoh/dummy): Laundry Reguler sekitar 2 hari kerja, Laundry Express sekitar 6–24 jam tergantung antrean, dan Cuci Sepatu sekitar 2–3 hari kerja. Waktu selesai pasti bergantung pada antrean outlet dan dapat dikonfirmasi langsung ke karyawan Klinik Laundry saat penyerahan cucian."
+  },
+  {
+    "id": "faq-order-walkin",
+    "roles": ["customer", "employee"],
+    "keywords": ["pesan", "order", "cara pesan", "online", "jemput", "antar", "walk-in", "datang"],
+    "question": "Bagaimana cara memesan laundry?",
+    "answer": "Pemesanan laundry di Klinik Laundry dilakukan secara langsung (walk-in) di outlet, tidak tersedia pemesanan online melalui aplikasi atau chatbot. Anda cukup membawa cucian ke outlet Klinik Laundry, lalu karyawan akan menimbang dan mencatat pesanan Anda ke sistem LaundryHub."
+  },
+  {
+    "id": "faq-check-status",
+    "roles": ["customer"],
+    "keywords": ["status", "riwayat", "cek", "pantau", "lacak", "cucian saya", "pesanan saya", "pembayaran"],
+    "question": "Bagaimana cara melihat status cucian dan status pembayaran saya?",
+    "answer": "Anda dapat memantau status pengerjaan (Diterima → Dicuci → Dikeringkan → Disetrika → Selesai) serta status pembayaran melalui halaman 'Pesanan saya' (/app/orders) setelah login ke akun LaundryHub Anda."
+  },
+  {
+    "id": "faq-workflow",
+    "roles": ["customer", "employee"],
+    "keywords": ["alur", "tahap", "proses", "workflow", "diterima", "dicuci", "dikeringkan", "disetrika", "selesai"],
+    "question": "Bagaimana alur proses pengerjaan laundry?",
+    "answer": "Setiap pesanan laundry melewati 5 tahap status berurutan di LaundryHub: Diterima → Dicuci → Dikeringkan → Disetrika → Selesai."
+  },
+  {
+    "id": "faq-payment-methods",
+    "roles": ["customer", "employee"],
+    "keywords": ["metode", "pembayaran", "tunai", "cash", "transfer", "qris", "lunas"],
+    "question": "Metode pembayaran apa saja yang didukung?",
+    "answer": "LaundryHub mendukung pencatatan pembayaran menggunakan Tunai (Cash), Transfer Bank, dan QRIS. Pembayaran dicatat oleh karyawan di outlet Klinik Laundry."
+  },
+  {
+    "id": "faq-employee-customer-account",
+    "roles": ["employee"],
+    "keywords": ["buat akun", "pelanggan baru", "daftar pelanggan", "tambah pelanggan", "customer"],
+    "question": "Bagaimana cara karyawan membuat akun pelanggan baru?",
+    "answer": "Buka menu 'Pelanggan' di sidebar LaundryHub, pilih tambah pelanggan baru, lalu lengkapi data pelanggan dan simpan. Setelah tersimpan, pelanggan dapat dipilih saat membuat pesanan walk-in."
+  },
+  {
+    "id": "faq-employee-new-order",
+    "roles": ["employee"],
+    "keywords": ["catat pesanan", "buat pesanan", "pesanan baru", "walk-in", "input order"],
+    "question": "Bagaimana cara karyawan mencatat pesanan walk-in baru?",
+    "answer": "Buka menu 'Buat pesanan' di sidebar, pilih pelanggan, tambahkan item layanan beserta kuantitas (kg/pcs/pasang), periksa total tagihan, lalu simpan. Pesanan baru otomatis berstatus 'Diterima'."
+  },
+  {
+    "id": "faq-employee-update-status",
+    "roles": ["employee"],
+    "keywords": ["ubah status", "update status", "perbarui status", "kelola detail", "detail pesanan"],
+    "question": "Bagaimana cara karyawan mengelola detail dan memperbarui status pesanan?",
+    "answer": "Buka menu 'Pesanan', pilih pesanan yang akan diproses, lalu perbarui status secara bertahap sesuai alur: Diterima → Dicuci → Dikeringkan → Disetrika → Selesai. Perlu diingat bahwa pesanan berstatus 'Selesai' tidak dapat dimodifikasi lagi."
+  },
+  {
+    "id": "faq-employee-record-payment",
+    "roles": ["employee"],
+    "keywords": ["catat pembayaran", "input pembayaran", "bayar", "nominal", "pelunasan"],
+    "question": "Bagaimana cara karyawan mencatat pembayaran pelanggan?",
+    "answer": "Buka halaman detail pesanan terkait, pilih metode pembayaran (Tunai, Transfer, atau QRIS), masukkan nominal pembayaran yang positif dan tidak melebihi sisa tagihan, lalu simpan."
+  }
+]
