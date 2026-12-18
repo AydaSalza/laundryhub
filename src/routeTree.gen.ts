@@ -12,7 +12,11 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiRouteImport } from './routes/api'
 import { Route as AppRouteImport } from './routes/app'
+import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as RegisterRouteImport } from './routes/register'
+import { Route as RegisterOwnerRouteImport } from './routes/register-owner'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ApiCompletionTimeRouteImport } from './routes/api.completion-time'
 import { Route as ApiForecastRouteImport } from './routes/api.forecast'
 import { Route as ApiHealthRouteImport } from './routes/api.health'
@@ -22,6 +26,7 @@ import { Route as AppOrdersRouteImport } from './routes/app/orders'
 import { Route as AppProfileRouteImport } from './routes/app/profile'
 import { Route as AppServicesRouteImport } from './routes/app/services'
 import { Route as AppStaffRouteImport } from './routes/app/staff'
+import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AppCustomersIndexRouteImport } from './routes/app/customers/index'
 import { Route as AppCustomersNewRouteImport } from './routes/app/customers/new'
 import { Route as AppOrdersIndexRouteImport } from './routes/app/orders/index'
@@ -43,9 +48,29 @@ const AppRoute = AppRouteImport.update({
   path: '/app',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RegisterRoute = RegisterRouteImport.update({
+  id: '/register',
+  path: '/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RegisterOwnerRoute = RegisterOwnerRouteImport.update({
+  id: '/register-owner',
+  path: '/register-owner',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiCompletionTimeRoute = ApiCompletionTimeRouteImport.update({
@@ -93,6 +118,11 @@ const AppStaffRoute = AppStaffRouteImport.update({
   path: '/staff',
   getParentRoute: () => AppRoute,
 } as any)
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/auth/callback',
+  path: '/auth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppCustomersIndexRoute = AppCustomersIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -123,7 +153,11 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/api': typeof ApiRouteWithChildren
   '/app': typeof AppRouteWithChildren
+  '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
+  '/register': typeof RegisterRoute
+  '/register-owner': typeof RegisterOwnerRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/api/completion-time': typeof ApiCompletionTimeRoute
   '/api/forecast': typeof ApiForecastRoute
   '/api/health': typeof ApiHealthRoute
@@ -132,6 +166,7 @@ export interface FileRoutesByFullPath {
   '/app/profile': typeof AppProfileRoute
   '/app/services': typeof AppServicesRoute
   '/app/staff': typeof AppStaffRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/app/': typeof AppIndexRoute
   '/app/customers/new': typeof AppCustomersNewRoute
   '/app/orders/$orderId': typeof AppOrdersOrderIdRoute
@@ -142,13 +177,18 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api': typeof ApiRouteWithChildren
+  '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
+  '/register': typeof RegisterRoute
+  '/register-owner': typeof RegisterOwnerRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/api/completion-time': typeof ApiCompletionTimeRoute
   '/api/forecast': typeof ApiForecastRoute
   '/api/health': typeof ApiHealthRoute
   '/app/profile': typeof AppProfileRoute
   '/app/services': typeof AppServicesRoute
   '/app/staff': typeof AppStaffRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/app': typeof AppIndexRoute
   '/app/customers/new': typeof AppCustomersNewRoute
   '/app/orders/$orderId': typeof AppOrdersOrderIdRoute
@@ -161,7 +201,11 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/api': typeof ApiRouteWithChildren
   '/app': typeof AppRouteWithChildren
+  '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
+  '/register': typeof RegisterRoute
+  '/register-owner': typeof RegisterOwnerRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/api/completion-time': typeof ApiCompletionTimeRoute
   '/api/forecast': typeof ApiForecastRoute
   '/api/health': typeof ApiHealthRoute
@@ -170,6 +214,7 @@ export interface FileRoutesById {
   '/app/profile': typeof AppProfileRoute
   '/app/services': typeof AppServicesRoute
   '/app/staff': typeof AppStaffRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/app/': typeof AppIndexRoute
   '/app/customers/new': typeof AppCustomersNewRoute
   '/app/orders/$orderId': typeof AppOrdersOrderIdRoute
@@ -183,7 +228,11 @@ export interface FileRouteTypes {
     | '/'
     | '/api'
     | '/app'
+    | '/forgot-password'
     | '/login'
+    | '/register'
+    | '/register-owner'
+    | '/reset-password'
     | '/api/completion-time'
     | '/api/forecast'
     | '/api/health'
@@ -192,6 +241,7 @@ export interface FileRouteTypes {
     | '/app/profile'
     | '/app/services'
     | '/app/staff'
+    | '/auth/callback'
     | '/app/'
     | '/app/customers/new'
     | '/app/orders/$orderId'
@@ -202,13 +252,18 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/api'
+    | '/forgot-password'
     | '/login'
+    | '/register'
+    | '/register-owner'
+    | '/reset-password'
     | '/api/completion-time'
     | '/api/forecast'
     | '/api/health'
     | '/app/profile'
     | '/app/services'
     | '/app/staff'
+    | '/auth/callback'
     | '/app'
     | '/app/customers/new'
     | '/app/orders/$orderId'
@@ -220,7 +275,11 @@ export interface FileRouteTypes {
     | '/'
     | '/api'
     | '/app'
+    | '/forgot-password'
     | '/login'
+    | '/register'
+    | '/register-owner'
+    | '/reset-password'
     | '/api/completion-time'
     | '/api/forecast'
     | '/api/health'
@@ -229,6 +288,7 @@ export interface FileRouteTypes {
     | '/app/profile'
     | '/app/services'
     | '/app/staff'
+    | '/auth/callback'
     | '/app/'
     | '/app/customers/new'
     | '/app/orders/$orderId'
@@ -241,7 +301,12 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ApiRoute: typeof ApiRouteWithChildren
   AppRoute: typeof AppRouteWithChildren
+  ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
+  RegisterRoute: typeof RegisterRoute
+  RegisterOwnerRoute: typeof RegisterOwnerRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
+  AuthCallbackRoute: typeof AuthCallbackRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -267,11 +332,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/forgot-password': {
+      id: '/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/forgot-password'
+      preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/register': {
+      id: '/register'
+      path: '/register'
+      fullPath: '/register'
+      preLoaderRoute: typeof RegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/register-owner': {
+      id: '/register-owner'
+      path: '/register-owner'
+      fullPath: '/register-owner'
+      preLoaderRoute: typeof RegisterOwnerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/completion-time': {
@@ -336,6 +429,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/app/staff'
       preLoaderRoute: typeof AppStaffRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/auth/callback': {
+      id: '/auth/callback'
+      path: '/auth/callback'
+      fullPath: '/auth/callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/app/customers/': {
       id: '/app/customers/'
@@ -443,7 +543,12 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ApiRoute: ApiRouteWithChildren,
   AppRoute: AppRouteWithChildren,
+  ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
+  RegisterRoute: RegisterRoute,
+  RegisterOwnerRoute: RegisterOwnerRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
+  AuthCallbackRoute: AuthCallbackRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
