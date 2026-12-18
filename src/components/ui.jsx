@@ -127,7 +127,7 @@ export function IconButton({ label, icon: Icon, className, ...props }) {
 /* Form fields                                                                */
 /* -------------------------------------------------------------------------- */
 
-export function Field({ label, htmlFor, hint, error, required, children }) {
+export function Field({ label, htmlFor, hint, error, required, labelAction, children }) {
   const describedBy = [hint ? `${htmlFor}-hint` : null, error ? `${htmlFor}-error` : null]
     .filter(Boolean)
     .join(' ') || undefined
@@ -143,10 +143,13 @@ export function Field({ label, htmlFor, hint, error, required, children }) {
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={htmlFor} className="text-sm font-semibold text-ink">
-        {label}
-        {required ? <span className="ml-1 text-danger">*</span> : null}
-      </label>
+      <div className="flex items-center justify-between gap-3">
+        <label htmlFor={htmlFor} className="text-sm font-semibold text-ink">
+          {label}
+          {required ? <span className="ml-1 text-danger">*</span> : null}
+        </label>
+        {labelAction}
+      </div>
       {enhancedField}
       {error ? (
         <p id={`${htmlFor}-error`} role="alert" className="text-sm font-medium text-danger">
