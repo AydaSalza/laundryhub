@@ -1,11 +1,156 @@
+@import "@fontsource-variable/nunito-sans";
 @import "tailwindcss";
+@import "lenis/dist/lenis.css";
+
+/* Design tokens: DESIGN.md */
+@theme {
+  --font-sans: "Nunito Sans Variable", "Nunito Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --color-canvas: #f8fafc;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f1f5f9;
+  --color-ink: #0f172a;
+  /* 5.30:1 di atas surface-subtle, 5.55:1 di atas canvas (WCAG AA untuk teks normal). */
+  --color-muted: #5b6678;
+  --color-line: #e2e8f0;
+  /* Slightly stronger than the panel border so form controls remain easy to find. */
+  --color-control: #8290a0;
+  --color-brand: #2563eb;
+  --color-brand-dark: #1d4ed8;
+  --color-brand-container: #dbeafe;
+  --color-brand-on-container: #1e3a8a;
+  --color-success: #16a34a;
+  --color-success-container: #dcfce7;
+  --color-success-on-container: #166534;
+  --color-warning: #d97706;
+  --color-warning-container: #fef3c7;
+  --color-warning-on-container: #92400e;
+  --color-danger: #dc2626;
+  --color-danger-dark: #b91c1c;
+  --color-danger-container: #fee2e2;
+  --color-danger-on-container: #991b1b;
+  --color-info: #2563eb;
+  --color-info-container: #dbeafe;
+  --color-info-on-container: #1e3a8a;
+  --color-status-washing: #4f46e5;
+  --color-status-washing-container: #e0e7ff;
+  --color-status-washing-on-container: #3730a3;
+  --color-forecast-ridge: #2563eb;
+  --color-forecast-weighted: #0f766e;
+  --color-forecast-actual: #94a3b8;
+  --color-status-ironing: #7c3aed;
+  --color-status-ironing-container: #ede9fe;
+  --color-status-ironing-on-container: #5b21b6;
+
+  --radius-card: 10px;
+  --shadow-card: none;
+  --shadow-overlay: 0 16px 40px rgba(15, 23, 42, 0.16);
+}
 
 * {
   box-sizing: border-box;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
   min-width: 320px;
-  font-family: Arial, sans-serif;
+  min-height: 100vh;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Di dalam layer base agar reset ini menjadi default, bukan mengalahkan utility tipografi. */
+@layer base {
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+:where(
+  a[href],
+  button,
+  summary,
+  select,
+  label[for],
+  label:has(> input[type="checkbox"], > input[type="radio"]),
+  [role="button"],
+  [role="link"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="option"],
+  [role="switch"],
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="file"],
+  input[type="submit"],
+  input[type="button"],
+  input[type="reset"],
+  input[type="range"],
+  input[type="color"]
+) {
+  cursor: pointer;
+}
+
+:where(:disabled, [aria-disabled="true"]) {
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: #cffafe;
+  color: var(--color-ink);
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #d9dce4;
+  border-radius: 8px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #c3c9d4;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.auth-disclosure[open] .auth-disclosure-icon {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

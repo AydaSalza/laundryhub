@@ -8,10 +8,21 @@ export default defineConfig([
   globalIgnores([
     'dist',
     '.output',
+    '.vercel',
+    '.vercel/**',
+    '.vercel_python_packages',
+    '.vercel_python_packages/**',
     '.tanstack',
     'node_modules',
     'public',
-    'routeTree.gen.*',
+    'coverage',
+    'playwright-report',
+    'test-results',
+    '**/routeTree.gen.*',
+    '**/.venv',
+    '.laundryhub',
+    '.opencode',
+    '.impeccable',
   ]),
   {
     files: [
