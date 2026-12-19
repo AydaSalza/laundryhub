@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiForecastRouteImport } from './routes/api.forecast'
 import { Route as ApiHealthRouteImport } from './routes/api.health'
+import { Route as ApiPredictDurationRouteImport } from './routes/api.predict-duration'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -28,35 +29,45 @@ const ApiHealthRoute = ApiHealthRouteImport.update({
   path: '/api/health',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPredictDurationRoute = ApiPredictDurationRouteImport.update({
+  id: '/api/predict-duration',
+  path: '/api/predict-duration',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/api/forecast': typeof ApiForecastRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/predict-duration': typeof ApiPredictDurationRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api/forecast': typeof ApiForecastRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/predict-duration': typeof ApiPredictDurationRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/api/forecast': typeof ApiForecastRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/predict-duration': typeof ApiPredictDurationRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/forecast' | '/api/health'
+  fullPaths: '/' | '/api/forecast' | '/api/health' | '/api/predict-duration'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/forecast' | '/api/health'
-  id: '__root__' | '/' | '/api/forecast' | '/api/health'
+  to: '/' | '/api/forecast' | '/api/health' | '/api/predict-duration'
+  id:
+    '__root__' | '/' | '/api/forecast' | '/api/health' | '/api/predict-duration'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ApiForecastRoute: typeof ApiForecastRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ApiPredictDurationRoute: typeof ApiPredictDurationRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -82,6 +93,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/predict-duration': {
+      id: '/api/predict-duration'
+      path: '/api/predict-duration'
+      fullPath: '/api/predict-duration'
+      preLoaderRoute: typeof ApiPredictDurationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -89,6 +107,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ApiForecastRoute: ApiForecastRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ApiPredictDurationRoute: ApiPredictDurationRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

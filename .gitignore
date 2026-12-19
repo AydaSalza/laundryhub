@@ -42,3 +42,16 @@ data-science/.env
 users.csv
 # Python virtual environments
 **/.venv/
+.vercel
+.env*
+
+# Generated build files
+.vercel_python_packages/
+_uv/
+**/__pycache__/
+**/*.pyc
+
+# Local model binaries
+*.joblib
+*.pkl
+*.parquet
