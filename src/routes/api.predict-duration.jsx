@@ -1,5 +1,4 @@
-
-import { createFileRoute } from '@tanstack/react-router'
+﻿import { createFileRoute } from '@tanstack/react-router'
 
 export const Route = createFileRoute('/api/predict-duration')({
   server: {
@@ -7,10 +6,13 @@ export const Route = createFileRoute('/api/predict-duration')({
       POST: async ({ request }) => {
         const isDevelopment = process.env.NODE_ENV === 'development'
 
-        const endpoint = isDevelopment
-          ? `${(process.env.MODEL3_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')}/predict-duration`
-          : process.env.MODEL3_API_URL ||
-            `${new URL(request.url).origin}/api/model3`
+        const baseUrl = (
+          isDevelopment
+            ? process.env.MODEL3_API_URL || 'http://127.0.0.1:8000'
+            : process.env.MODEL3_API_URL
+        )?.replace(/\/$/, '')
+
+        const endpoint = `${baseUrl}/predict-duration`
 
         try {
           const body = await request.json()
